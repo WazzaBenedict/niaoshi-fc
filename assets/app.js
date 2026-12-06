@@ -773,7 +773,7 @@
       </article>`;
     }).join('')}</div>`;
     panel.querySelectorAll('[data-diagram]').forEach(box => mountViewer(box, conceded[+box.dataset.diagram].diagram));
-    panel.querySelectorAll('[data-clip]').forEach(box => Pitch.playback(box, conceded[+box.dataset.clip].clip));
+    panel.querySelectorAll('[data-clip]').forEach(box => mountClip(box, conceded[+box.dataset.clip].clip));
     panel.querySelectorAll('.pb-switch').forEach(sw => sw.querySelectorAll('[data-mode]').forEach(b => b.onclick = () => {
       const card = sw.closest('.goal');
       sw.querySelectorAll('[data-mode]').forEach(x => x.classList.toggle('on', x === b));
@@ -794,10 +794,11 @@
   }
 
   const clipCards = (m, clips, key) => (clips || []).map((c, i) => {
-    const link = c.url || (c.start && ytLink(m, { half: c.half, t: c.start }));
+    const link = c.v === 2 ? null : c.url || (c.start && ytLink(m, { half: c.half, t: c.start }));
     return `<section class="card c6">${head('Playback', esc(c.label || '動態'), link ? `<a class="vid" href="${esc(link)}" target="_blank" rel="noopener">${ICON.play}影片</a>` : '')}<div data-${key}="${i}"></div></section>`;
   }).join('');
-  const mountClips = (root, clips, key) => root.querySelectorAll(`[data-${key}]`).forEach(box => Pitch.playback(box, clips[+box.getAttribute('data-' + key)]));
+  const mountClip = (box, clip) => clip && clip.v === 2 && window.Tactic ? Tactic.tactical(box, clip) : Pitch.playback(box, clip);
+  const mountClips = (root, clips, key) => root.querySelectorAll(`[data-${key}]`).forEach(box => mountClip(box, clips[+box.getAttribute('data-' + key)]));
   const rvList = (arr, cls) => `<ul class="rv-list ${cls}">${arr.map(o => typeof o === 'string' ? { text: o } : o).map(o => `<li>${o.title ? `<b>${esc(o.title)}</b>` : ''}<span>${esc(o.text)}</span></li>`).join('')}</ul>`;
 
   function panelReview(panel, m, { rv }) {
@@ -1087,6 +1088,11 @@
         <div id="lg-events"></div>
       </section>
 
+      <section class="card" id="lg-clips-card" hidden>
+        ${head('Playback', '戰術動畫')}
+        <div id="lg-clips"></div>
+      </section>
+
       <section class="card">
         ${head('Passing', '傳球與攔截', '<label class="chip-chk toggle"><input type="checkbox" id="ps-undo">− 修正</label>')}
         <div id="ps-box"></div>
@@ -1231,7 +1237,7 @@
             <textarea class="ev-note" rows="2" placeholder="備註">${esc(e.note || '')}</textarea>
             <div class="fgrid tight"><label class="field">影片<select class="ev-vh"><option value="">—</option><option value="1" ${e.video && e.video.half === 1 ? 'selected' : ''}>上半場</option><option value="2" ${e.video && e.video.half === 2 ? 'selected' : ''}>下半場</option></select></label>
             <label class="field">時間<input class="ev-vt" placeholder="mm:ss" value="${esc(e.video ? e.video.t : '')}"></label>
-            <button type="button" class="btn small ${e.diagram ? '' : 'ghost'} ev-diag">${e.diagram ? '站位圖' : '＋ 站位圖'}</button></div>
+            <button type="button" class="btn small ${e.diagram ? '' : 'ghost'} ev-diag">${e.diagram ? '站位圖' : '＋ 站位圖'}</button>${e.clip && e.clip.v === 2 ? '<button type="button" class="btn small ev-clip">動畫</button>' : ''}</div>
             ${onList ? `<p class="small muted">在場 ${onList.map(pname).join('、')}</p>` : ''}
             <div class="ev-diag-box"></div>`;
           extra.querySelectorAll('.causes input:not(.ev-tent)').forEach(cb => cb.onchange = () => {
@@ -1260,12 +1266,37 @@
             rm.onclick = () => { if (confirm('刪除這張站位圖？')) { delete e.diagram; saveDraft(); renderEvents(); } };
             bx.appendChild(rm);
           };
+          const cb = extra.querySelector('.ev-clip');
+          if (cb) cb.onclick = () => {
+            const bx = extra.querySelector('.ev-diag-box');
+            if (bx.childElementCount) { bx.innerHTML = ''; return; }
+            const holder = document.createElement('div');
+            bx.appendChild(holder);
+            Tactic.tactical(holder, e.clip, { edit: true, onChange: () => saveDraft(), roster: D.team.players });
+          };
           card.appendChild(extra);
         }
         box.appendChild(card);
       });
     }
     renderEvents();
+
+    // 戰術動畫（檢討、賽前分析）
+    (function renderClips() {
+      const list = [...((m.review && m.review.clips) || []).map(c => ['檢討', c]), ...((m.preview && m.preview.clips) || []).map(c => ['賽前', c])].filter(([, c]) => c.v === 2);
+      const card = document.getElementById('lg-clips-card');
+      if (!list.length) return;
+      card.hidden = false;
+      const box = document.getElementById('lg-clips');
+      box.innerHTML = list.map(([k, c], i) => `<div class="lg-clip"><div class="row"><span class="pill">${k}</span><b>${esc(c.label || '')}</b><button type="button" class="btn small ghost" data-ci="${i}">編輯</button></div><div class="lg-clip-box"></div></div>`).join('');
+      box.querySelectorAll('[data-ci]').forEach(b => b.onclick = () => {
+        const bx = b.closest('.lg-clip').querySelector('.lg-clip-box');
+        if (bx.childElementCount) { bx.innerHTML = ''; return; }
+        const holder = document.createElement('div');
+        bx.appendChild(holder);
+        Tactic.tactical(holder, list[+b.dataset.ci][1], { edit: true, onChange: () => saveDraft(), roster: D.team.players });
+      });
+    })();
 
     // 傳球與攔截
     function renderPS() {
