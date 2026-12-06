@@ -10,6 +10,31 @@ ROOT = os.path.join(os.path.dirname(__file__), '..')
 ms = json.load(open(os.path.join(ROOT, 'data/matches.json')))
 m = next(x for x in ms if x['id'] == mid)
 gk = (m.get('lineup') or {}).get('gk')
+def save_clip(clip):
+    if target.startswith('goal:'):
+        mn = int(target[5:])
+        e = next(e for e in m['events'] if e['type'] == 'goal' and e['side'] == 'them' and e['min'] == mn)
+        e['clip'] = clip
+    else:
+        box = m.setdefault('review' if target == 'review' else 'preview', {})
+        lst = box.setdefault('clips', [])
+        lst[:] = [x for x in lst if x.get('label') != clip['label']] + [clip]
+    txt = json.dumps(ms, ensure_ascii=False, indent=2)
+    txt = re.sub(r'\[\s*((?:-?\d+(?:\.\d+)?|null)(?:\s*,\s*(?:-?\d+(?:\.\d+)?|null))*)\s*\]', lambda mm: '[' + re.sub(r'\s+', '', mm.group(1)) + ']', txt)
+    open(os.path.join(ROOT, 'data/matches.json'), 'w').write(txt + '\n')
+
+# v2：已人工核對、平滑過的軌跡，原樣保留，只補裁切範圍
+if c.get('v') == 2:
+    if not (isinstance(c.get('crop'), list) and len(c['crop']) == 2):
+        ys = sorted(t['p'][i] for t in c['tracks'] if not (t.get('gk') and t['side'] != ('them' if c.get('subject') == 'them' else 'us')) for i in range(1, len(t['p']), 2))
+        lo = ys[len(ys) // 50] if ys else 0
+        c['crop'] = [max(-4.5, math.floor(lo - 5)), 104]
+    c.pop('note', None)
+    if 'url' in opt: c['video'] = opt['url']
+    save_clip(c)
+    print(f"{src}: v2，{len(c['tracks'])} 條軌跡，{len(c.get('keys', []))} 個關鍵畫面，crop {c['crop']}")
+    sys.exit(0)
+
 n = max(len(t['p']) for t in c['tracks']) // 2
 dt = c.get('dt', 0.2)
 
