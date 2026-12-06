@@ -327,6 +327,7 @@
     container.appendChild(stage);
     const { svg } = render(stage, { us: [], them: [] }, { crop: clip.crop, label: clip.label || '動態' });
     svg.classList.add('live');
+    if (clip.teams) container.classList.add('neutral');
     const g = svg.querySelector('.pf-tokens');
     const trails = el('g', { class: 'pf-trails' });
     svg.insertBefore(trails, g);
@@ -368,6 +369,7 @@
     const cap = document.createElement('div');
     cap.className = 'pb-cap';
     container.appendChild(cap);
+    if (clip.teams) { const lg = document.createElement('div'); lg.className = 'plegend'; lg.innerHTML = `<span><i class="tk nu"></i>${String(clip.teams.us || '').replace(/</g, '&lt;')}</span><span><i class="tk them"></i>${String(clip.teams.them || '').replace(/</g, '&lt;')}</span>`; container.appendChild(lg); }
     if (clip.source) { const src = document.createElement('div'); src.className = 'pb-src'; src.textContent = clip.source; container.appendChild(src); }
     const range = bar.querySelector('.pb-range'), timeEl = bar.querySelector('.pb-time'), playBtn = bar.querySelector('.pb-play'), spBtn = bar.querySelector('.pb-speed');
 

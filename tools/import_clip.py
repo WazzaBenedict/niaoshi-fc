@@ -1,9 +1,10 @@
 # 匯入影片分析的動態片段到 data/matches.json
-# 用法：python3 tools/import_clip.py <clip.json> <比賽 id> goal:<分鐘> | review | preview
+# 用法：python3 tools/import_clip.py <clip.json> <比賽 id> goal:<分鐘> | review | preview [url=… us=隊名 them=隊名]
 # 處理：同隊每格最多 7 人；同一球員被遮擋後斷成兩段的軌跡依時間、距離接回；短暫遮擋（≤1 秒）線性補點；
 #       少於 1 秒的碎片移除；球的單格跳點移除；GK 改成先發門將背號；依資料範圍裁切畫面。
 import json, sys, math, os, re
 src, mid, target = sys.argv[1], sys.argv[2], sys.argv[3]
+opt = dict(a.split('=', 1) for a in sys.argv[4:])  # url=…  us=對手隊名  them=…（偵察片段用）
 c = json.load(open(src))
 ROOT = os.path.join(os.path.dirname(__file__), '..')
 ms = json.load(open(os.path.join(ROOT, 'data/matches.json')))
@@ -104,6 +105,9 @@ y0 = max(-4.5, min(32, math.floor(ys[len(ys) // 20] - 6))) if ys else -4.5
 clip = {k: c[k] for k in ('label', 'half', 'start', 'dt', 'marks', 'url') if k in c}
 clip.update(crop=[y0, 104] if y0 > 0 else None, tracks=out, ball=bflat)
 clip['source'] = '影片自動追蹤 · 球的位置可能有誤'
+if isinstance(c.get('crop'), list) and len(c['crop']) == 2: clip['crop'] = c['crop']
+if 'url' in opt: clip['url'] = opt['url']
+if 'us' in opt or 'them' in opt: clip['teams'] = {'us': opt.get('us', ''), 'them': opt.get('them', '')}
 if clip['crop'] is None: del clip['crop']
 
 if target.startswith('goal:'):

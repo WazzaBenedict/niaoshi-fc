@@ -636,3 +636,10 @@ details.more summary { font-size: .8rem; color: var(--muted); padding: 10px 0; }
 .pb .pb-range { height: 4px; min-height: 0; padding: 0; border: 0; box-shadow: none; }
 .pb-src { text-align: center; font-size: .72rem; color: var(--muted); }
 .pitch-svg.crop .pf-caption { display: none; }
+.rv-list li > span:first-child { display: block; }
+.pb.neutral .pf-us .pf-body { fill: #e9ecef; stroke: #2a2f33; }
+.pb.neutral .pf-us .pf-num { fill: #1b1f22; }
+.pb.neutral .pf-trail.us { stroke: #e9ecef; }
+.tk.nu { background: #e9ecef; box-shadow: 0 0 0 1px #2a2f33; }
+.pb .plegend { margin-top: 2px; }
+.cv { margin: 0; padding-left: 1.1em; color: var(--text-2); font-size: .84rem; display: grid; gap: 6px; }

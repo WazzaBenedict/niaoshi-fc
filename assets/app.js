@@ -674,9 +674,10 @@
     const dg = pv.diagrams || [];
     if (!secs.length && !dg.length && !(pv.clips && pv.clips.length)) return '';
     const span = secs.length === 1 ? 'c12' : 'c6';
-    return `${secs.map((s, i) => `<section class="card ${span}">${head(esc(s.kicker || 'Scouting'), esc(s.title), i === 0 && pv.source ? esc(pv.source) : '')}${rvList(s.items, s.tone || 'find')}</section>`).join('')}
-      ${dg.map((d, i) => `<section class="card c6">${head('Pattern', esc(d.label || '站位圖'))}<div data-pv-diagram="${i}"></div></section>`).join('')}
-      ${clipCards(m, pv.clips, 'pv-clip')}`;
+    return `${secs.map((s, i) => `<section class="card ${s.span || span}">${head(esc(s.kicker || 'Scouting'), esc(s.title), i === 0 && pv.source ? esc(pv.source) : '')}${rvList(s.items, s.tone || 'find')}</section>`).join('')}
+      ${dg.map((d, i) => `<section class="card c6">${head('Shape', esc(d.label || '站位圖'))}<div data-pv-diagram="${i}"></div></section>`).join('')}
+      ${clipCards(m, pv.clips, 'pv-clip')}
+      ${pv.caveats && pv.caveats.length ? `<section class="card c12 caveat">${head('Notes', '資料限制')}<ul class="cv">${pv.caveats.map(c => `<li>${esc(c)}</li>`).join('')}</ul></section>` : ''}`;
   }
 
   function previewPage(m) {
@@ -797,7 +798,7 @@
     return `<section class="card c6">${head('Playback', esc(c.label || '動態'), link ? `<a class="vid" href="${esc(link)}" target="_blank" rel="noopener">${ICON.play}影片</a>` : '')}<div data-${key}="${i}"></div></section>`;
   }).join('');
   const mountClips = (root, clips, key) => root.querySelectorAll(`[data-${key}]`).forEach(box => Pitch.playback(box, clips[+box.getAttribute('data-' + key)]));
-  const rvList = (arr, cls) => `<ul class="rv-list ${cls}">${arr.map(o => `<li><b>${esc(o.title)}</b><span>${esc(o.text)}</span></li>`).join('')}</ul>`;
+  const rvList = (arr, cls) => `<ul class="rv-list ${cls}">${arr.map(o => typeof o === 'string' ? { text: o } : o).map(o => `<li>${o.title ? `<b>${esc(o.title)}</b>` : ''}<span>${esc(o.text)}</span></li>`).join('')}</ul>`;
 
   function panelReview(panel, m, { rv }) {
     const cards = [
