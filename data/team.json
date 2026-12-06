@@ -142,5 +142,12 @@
         "pts": 1
       }
     ]
+  },
+  "logos": {
+    "SF足球俱樂部": "assets/teams/sf-football-club.webp",
+    "屏東野狼足球俱樂部": "assets/teams/pingtung-wolves-fc.webp",
+    "鹿逐俱樂部": "assets/teams/luzhu-club.webp",
+    "WANDERERS": "assets/teams/wanderers.webp",
+    "聖騎士足球俱樂部": "assets/teams/holy-knights-fc.webp"
   }
 }

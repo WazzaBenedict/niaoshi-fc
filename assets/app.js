@@ -8,13 +8,13 @@
   const EDITOR_KEY = 'niaoshi-editor';
   const CLOCK_KEY = 'niaoshi-clock';
   const TOKEN_KEY = 'niaoshi-gh-token';
-  const CAUSES = ['定位球', '被反擊', '中路突破', '邊路傳中', '身後球', '遠射', '盯人漏人', '第二落點', '個人失誤', '門將失誤', '體能下降', '人數劣勢'];
+  const CAUSES = ['定位球', '被反擊', '中路突破', '邊路傳中', '身後球', '遠射', '盯人漏人', '第二落點', '個人失誤', '解圍失敗', '門將失誤', '體能下降', '人數劣勢'];
   const CAUSE_ALIAS = { '反擊被打穿': '被反擊', '中路被推進': '中路突破', '盯人失位': '盯人漏人', '二點球沒搶到': '第二落點', '體能下滑': '體能下降', '換人或人數劣勢': '人數劣勢' };
   const causeName = c => CAUSE_ALIAS[c] || c;
   const WINDOWS = ["1'–10'", "11'–20'", "21'–30'", "31'–40'"];
 
   const app = document.getElementById('app');
-  const D = { team: null, published: [], boards: [], ds: { base: {}, matches: {} }, draft: null, work: null };
+  const D = { team: null, published: [], boards: [], ds: { base: {}, matches: {} }, draft: null, work: null, off: null, hist: null };
 
   // ---------- 工具 ----------
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -34,6 +34,8 @@
   const pname = no => { const p = player(no); return p ? p.name : (no != null && no !== '' ? '#' + no : '—'); };
   const pLabel = no => { const p = player(no); return p ? `${p.name} ${p.no}` : (no != null && no !== '' ? `#${no}` : '—'); };
   const short = n => String(n || '').replace(/(足球)?俱樂部$/, '');
+  const logoOf = n => n === D.team.name ? 'assets/logo-180.png' : (D.team.logos || {})[n];
+  const crest = n => { const u = logoOf(n); return u ? `<img class="crest" src="${u}" alt="" width="22" height="22" loading="lazy" decoding="async">` : `<span class="crest ph">${esc(short(n).slice(0, 1))}</span>`; };
   const fmtDate = (d, t) => { const [, m, dd] = d.split('-'); const wd = '日一二三四五六'[new Date(d + 'T00:00:00').getDay()]; return `${+m}/${+dd}（${wd}）${t || ''}`; };
   const halfLen = m => m.halfLength || D.team.halfLength || 20;
   const winIdx = min => min <= 10 ? 0 : min <= 20 ? 1 : min <= 30 ? 2 : 3;
@@ -190,9 +192,9 @@
   }
 
   // ---------- 圖表 ----------
-  function windowChart(s) {
+  function windowChart(s, cls = '') {
     const max = Math.max(1, ...s.win[0], ...s.win[1]);
-    const W = 520, H = 200, padX = 6, padB = 28, padT = 26, gw = (W - padX * 2) / 4, bw = 30;
+    const W = 520, H = 210, padX = 6, padB = 28, padT = 40, gw = (W - padX * 2) / 4, bw = 30;
     const y = v => H - padB - (v / max) * (H - padB - padT);
     let bars = '', d = 0;
     for (let i = 0; i < 4; i++) {
@@ -209,11 +211,11 @@
       bars += `<text x="${cx}" y="${H - padB + 18}" class="ax">${WINDOWS[i]}</text>`;
     }
     const mid = W / 2;
-    return `<figure class="chart">
+    return `<figure class="chart ${cls}">
       <svg viewBox="0 0 ${W} ${H}" role="img" aria-label="進失球時段">
-        <rect x="${mid}" y="${padT - 18}" width="${W / 2 - padX + 2}" height="${H - padB - padT + 18}" rx="8" class="half-bg"/>
-        <text x="${padX + 4}" y="${padT - 6}" class="ax start">上半場</text>
-        <text x="${mid + 8}" y="${padT - 6}" class="ax start">下半場</text>
+        <rect x="${mid}" y="0" width="${W / 2 - padX + 2}" height="${H - padB}" rx="8" class="half-bg"/>
+        <text x="${padX + 4}" y="16" class="ax start">上半場</text>
+        <text x="${mid + 8}" y="16" class="ax start">下半場</text>
         <line x1="${padX}" x2="${W - padX}" y1="${H - padB}" y2="${H - padB}" class="base"/>
         ${bars}
       </svg>
@@ -264,7 +266,7 @@
       const dn = isNext ? daysTo(m.date) : null;
       return `<li><a href="#/m/${m.id}" class="${isNext ? 'nx' : ''}">
         <span class="rd">R${m.round}</span>
-        <span class="op">${esc(short(m.opponent))}<small>${m.home ? '主場' : '客場'} · ${fmtDate(m.date, m.time)}</small></span>
+        <span class="op">${crest(m.opponent)}<span>${esc(short(m.opponent))}<small>${m.home ? '主場' : '客場'} · ${fmtDate(m.date, m.time)}</small></span></span>
         ${played ? `<span class="res"><span class="num">${sc.us}–${sc.them}</span>${resBadge(resultOf(sc))}</span>`
           : isNext ? `<span class="pill gold num">${dn > 0 ? dn + ' 天' : dn === 0 ? '今天' : ''}</span>` : '<span></span>'}
       </a></li>`;
@@ -272,7 +274,7 @@
   }
 
   function standingRow(r, i, cls = '') {
-    return `<tr class="${cls}"><td class="num rk">${i + 1}</td><td>${esc(short(r.team))}</td><td class="n">${r.p}</td><td class="n">${r.gd > 0 ? '+' : ''}${r.gd}</td><td class="n"><b>${r.pts}</b></td></tr>`;
+    return `<tr class="${cls}"><td class="num rk">${i + 1}</td><td><span class="tm">${crest(r.team)}${esc(short(r.team))}</span></td><td class="n">${r.p}</td><td class="n">${r.gd > 0 ? '+' : ''}${r.gd}</td><td class="n"><b>${r.pts}</b></td></tr>`;
   }
   const standingHead = '<thead><tr><th>#</th><th>球隊</th><th class="n">場</th><th class="n">淨勝球</th><th class="n">積分</th></tr></thead>';
 
@@ -298,7 +300,7 @@
       const g = groupScorers(sortEvents(last.events), 'us').map(x => esc(x.name) + (x.mins.length > 1 ? ` ×${x.mins.length}` : '')).join('、');
       latest = `<a class="card next last ${r}" href="#/m/${last.id}">
         <div><span class="kicker">Latest · 第 ${last.round} 輪</span>
-          <h3>${last.home ? '主場' : '客場'} <span class="num">${sc.us}–${sc.them}</span> ${esc(short(last.opponent))}</h3>
+          <h3>${last.home ? '主場' : '客場'} <span class="num">${sc.us}–${sc.them}</span> ${crest(last.opponent)}${esc(short(last.opponent))}</h3>
           <div class="when">${g || fmtDate(last.date, last.time)}</div></div>
         <span class="res">${resBadge(r)}</span>
       </a>`;
@@ -310,7 +312,7 @@
       const or = st.rows[oi];
       nextCard = `<a class="card next" href="#/m/${next.id}">
         <div><span class="kicker">Next · 第 ${next.round} 輪</span>
-          <h3>${next.home ? '主場' : '客場'} vs ${esc(short(next.opponent))}</h3>
+          <h3>${next.home ? '主場' : '客場'} vs ${crest(next.opponent)}${esc(short(next.opponent))}</h3>
           <div class="when">${fmtDate(next.date, next.time)}</div>
           ${or ? `<div class="opp num">#${oi + 1} · ${or.pts} 分</div>` : ''}</div>
         <div class="countdown"><b>${dn > 0 ? dn : dn === 0 ? '今天' : '—'}</b><span>${dn > 0 ? '天' : ''}</span></div>
@@ -397,11 +399,11 @@
     const evs = sortEvents(m.events);
     const conceded = played ? evs.filter(e => e.type === 'goal' && e.side === 'them') : [];
     const rv = m.review || {};
-    const hasReview = ['observations', 'good', 'improve', 'plan'].some(k => rv[k] && rv[k].length);
+    const hasReview = ['observations', 'good', 'improve', 'plan', 'findings'].some(k => rv[k] && rv[k].length) || !!rv.trend;
     const ps = !!(m.playerStats && Object.keys(m.playerStats).length);
     const hasData = ps || !!onPitch(m);
     const hasLineup = !!(m.lineup && m.lineup.starters && m.lineup.starters.length);
-    const tabs = [['sum', '概要']];
+    const tabs = [['sum', played ? '概要' : '賽前分析']];
     if (conceded.length) tabs.push(['goals', `失球<span class="cnt" aria-label="${conceded.length} 球">${conceded.length}</span>`]);
     if (hasLineup || hasData) tabs.push(['data', hasData ? '陣容與數據' : '先發']);
     if (hasReview) tabs.push(['review', '檢討']);
@@ -409,7 +411,8 @@
 
     const scorerList = side => groupScorers(evs, side).map(x => `${esc(x.name)}<span class="num">${x.mins.map(n => n + "'").join(' ')}</span>`).join('<br>');
     const usBadge = `<span class="badge"><img src="assets/logo-180.png" alt="" width="48" height="48"></span>`;
-    const opBadge = `<span class="badge">${esc(short(m.opponent).slice(0, 1))}</span>`;
+    const opLogo = logoOf(m.opponent);
+    const opBadge = `<span class="badge">${opLogo ? `<img src="${opLogo}" alt="" width="48" height="48">` : esc(short(m.opponent).slice(0, 1))}</span>`;
     const L = m.home ? { n: '鳥仕', b: usBadge, s: 'us' } : { n: short(m.opponent), b: opBadge, s: 'them', t: m.opponent };
     const R = m.home ? { n: short(m.opponent), b: opBadge, s: 'them', t: m.opponent } : { n: '鳥仕', b: usBadge, s: 'us' };
     const lsc = m.home ? sc.us : sc.them, rsc = m.home ? sc.them : sc.us;
@@ -482,7 +485,7 @@
   }
 
   function panelSummary(panel, m, { evs, played, rv }) {
-    if (!played) { panel.innerHTML = previewCards(m); return; }
+    if (!played) { panel.innerHTML = previewPage(m); panel.querySelectorAll('[data-pv-diagram]').forEach(box => mountViewer(box, m.preview.diagrams[+box.dataset.pvDiagram].diagram)); return; }
     let us = 0, them = 0, halfShown = false;
     const hl = halfLen(m);
     const fmt = () => hScore(m, us, them);
@@ -505,11 +508,225 @@
     const rows = evs.map(row).join('');
     const ht = halfShown ? '' : `<li><span class="half">HT ${fmt()}</span></li>`;
     const Ln = m.home ? '鳥仕' : esc(short(m.opponent)), Rn = m.home ? esc(short(m.opponent)) : '鳥仕';
+    const goals = evs.filter(e => e.type === 'goal');
     panel.innerHTML = `
       ${rv.summary ? `<section class="card">${head('Summary', '概要')}<p class="lead">${esc(rv.summary)}</p></section>` : ''}
-      <section class="card">${head('Timeline', '比賽事件', `<span class="legend"><span>${Ln}</span><span>|</span><span>${Rn}</span></span>`)}
-        ${evs.length ? `<ol class="tl">${rows}${ht}<li><span class="half">FT ${fmt()}</span></li></ol>` : '<p class="empty">—</p>'}
-      </section>`;
+      <div class="grid">
+        <section class="card ${goals.length ? 'c7' : 'c12'}">${head('Timeline', '比賽事件', `<span class="legend"><span>${Ln}</span><span>|</span><span>${Rn}</span></span>`)}
+          ${evs.length ? `<ol class="tl">${rows}${ht}<li><span class="half">FT ${fmt()}</span></li></ol>` : '<p class="empty">—</p>'}
+        </section>
+        ${goals.length ? `<div class="c5 stack">
+          <section class="card">${head('Score flow', '比分走勢')}${flowChart(m, goals)}</section>
+          <section class="card">${head('By half', '上下半場')}${halfTable(m, goals)}</section>
+        </div>` : ''}
+      </div>`;
+  }
+
+  // ---------- 比分走勢、上下半場 ----------
+  function flowChart(m, goals) {
+    const len = halfLen(m) * 2, W = 520, H = 170, px = 22, top = 14, bot = 26;
+    let d = 0;
+    const pts = [[0, 0]], marks = [];
+    let us = 0, them = 0;
+    goals.forEach(e => {
+      const t = Math.min(e.min, len);
+      pts.push([t, d]);
+      d += e.side === 'us' ? 1 : -1;
+      if (e.side === 'us') us++; else them++;
+      pts.push([t, d]);
+      marks.push({ t, d, e, sc: hScore(m, us, them) });
+    });
+    pts.push([len, d]);
+    const hi = Math.max(0, ...pts.map(p => p[1])), lo = Math.min(0, ...pts.map(p => p[1]));
+    const span = Math.max(1, hi - lo);
+    const x = t => px + t / len * (W - 2 * px);
+    const y = v => top + (hi - v) / span * (H - top - bot);
+    const mid = y(0);
+    const line = pts.map((p, i) => `${i ? 'L' : 'M'}${x(p[0]).toFixed(1)},${y(p[1]).toFixed(1)}`).join('');
+    const area = `${line}L${x(len).toFixed(1)},${mid}L${x(0)},${mid}Z`;
+    const id = 'fl' + m.id;
+    const ticks = [0, 10, 20, 30, 40].filter(t => t <= len).map(t => `<text x="${x(t)}" y="${H - 6}" class="ax">${t === len / 2 ? 'HT' : t + "'"}</text>`).join('');
+    return `<figure class="chart flow">
+      <svg viewBox="0 0 ${W} ${H}" role="img" aria-label="比分走勢">
+        <defs><clipPath id="${id}u"><rect x="0" y="0" width="${W}" height="${mid}"/></clipPath><clipPath id="${id}t"><rect x="0" y="${mid}" width="${W}" height="${H - mid}"/></clipPath></defs>
+        <line x1="${x(len / 2)}" x2="${x(len / 2)}" y1="${top - 6}" y2="${H - bot}" class="ht"/>
+        <line x1="${px}" x2="${W - px}" y1="${mid}" y2="${mid}" class="base"/>
+        <path d="${area}" class="fa us fade-in" clip-path="url(#${id}u)"/><path d="${area}" class="fa them fade-in" clip-path="url(#${id}t)"/>
+        <path d="${line}" class="fl draw" pathLength="1"/>
+        ${marks.map((k, i) => `<g class="mk ${k.e.side} fade-in" style="--d:${i}"><title>${k.e.min}' ${esc(scorerName(k.e))} ${k.sc}</title><circle cx="${x(k.t)}" cy="${y(k.d)}" r="4.5"/></g>`).join('')}
+        ${hi > 0 ? `<text x="${px - 6}" y="${y(hi) + 4}" class="ax end">+${hi}</text>` : ''}${lo < 0 ? `<text x="${px - 6}" y="${y(lo) + 4}" class="ax end">−${-lo}</text>` : ''}<text x="${px - 6}" y="${mid + 4}" class="ax end">0</text>
+        ${ticks}
+      </svg></figure>`;
+  }
+
+  function halfTable(m, goals) {
+    const hl = halfLen(m);
+    const c = (side, h) => goals.filter(e => e.side === side && (h ? e.min > hl : e.min <= hl)).length;
+    const row = (side, n) => `<tr class="${side === 'us' ? 'me' : ''}"><td>${n}</td><td class="n">${c(side, 0)}</td><td class="n">${c(side, 1)}</td><td class="n"><b>${c(side, 0) + c(side, 1)}</b></td></tr>`;
+    return `<table class="t"><thead><tr><th></th><th class="n">上半場</th><th class="n">下半場</th><th class="n">全場</th></tr></thead><tbody>
+      ${row('us', '鳥仕')}${row('them', esc(short(m.opponent)))}</tbody></table>`;
+  }
+
+  // ---------- 防線趨勢 ----------
+  function trendChart(m, tr) {
+    const rows = tr.rows, len = halfLen(m) * 2;
+    const W = 520, H = 210, px = 6, top = 30, bot = 26;
+    const mx = Math.ceil(Math.max(...rows.map(r => r[2])) / 5) * 5;
+    const bw = (W - 2 * px) / rows.length;
+    const y = v => H - bot - v / mx * (H - top - bot);
+    const xm = t => px + t / len * (W - 2 * px);
+    const bars = rows.map((r, i) => {
+      const x = px + i * bw + 6, w = bw - 12, t = y(r[2]);
+      return `<g><title>${r[0]}'–${r[1]}' ${r[2]} m</title><path d="M${x},${H - bot} V${t + 4} q0,-4 4,-4 h${w - 8} q4,0 4,4 V${H - bot} z" class="bar s0 grow-y" style="--d:${i}"/>
+        <text x="${x + w / 2}" y="${t - 6}" class="v fade-in" style="--d:${i}">${r[2].toFixed(1)}</text>
+        <text x="${x + w / 2}" y="${H - bot + 17}" class="ax">${r[0]}–${r[1]}'</text></g>`;
+    }).join('');
+    const gl = sortEvents(m.events).filter(e => e.type === 'goal' && e.side === 'them')
+      .map(e => `<g class="gm-mk"><line x1="${xm(e.min)}" x2="${xm(e.min)}" y1="${top - 12}" y2="${H - bot}"/><text x="${xm(e.min)}" y="${top - 16}" class="ax">${e.min}'</text></g>`).join('');
+    return `<figure class="chart trend">
+      <svg viewBox="0 0 ${W} ${H}" role="img" aria-label="防線高度">
+        <rect x="${xm(len / 2)}" y="${top - 26}" width="${W - px - xm(len / 2)}" height="${H - bot - top + 26}" rx="8" class="half-bg"/>
+        <line x1="${px}" x2="${W - px}" y1="${H - bot}" y2="${H - bot}" class="base"/>
+        ${bars}${gl}
+      </svg></figure>`;
+  }
+
+  function trendTable(tr) {
+    const f = v => v.toFixed(1);
+    return `<table class="t trend-t"><thead><tr><th>時段</th><th class="n">防線</th><th class="n">長度</th><th class="n">寬度</th></tr></thead><tbody>
+      ${tr.rows.map(r => `<tr><td class="num">${r[0]}–${r[1]}'</td><td class="n">${f(r[2])}</td><td class="n">${f(r[3])}</td><td class="n">${f(r[4])}</td></tr>`).join('')}
+      ${(tr.halves || []).map((h, i) => `<tr class="${i ? '' : 'total'}"><td>${i ? '下半場' : '上半場'}</td><td class="n"><b>${f(h[0])}</b></td><td class="n">${f(h[1])}</td><td class="n">${f(h[2])}</td></tr>`).join('')}
+      </tbody></table>`;
+  }
+
+  // ---------- 賽前分析 ----------
+  // 官方資料：某隊本季戰績、進失球時段、先進球、射手
+  function offTeam(name) {
+    const o = D.off;
+    if (!o) return null;
+    const t = o.teams.find(x => x.name === name);
+    if (!t) return null;
+    const hl = D.team.halfLength || 20;
+    const r = { name, p: 0, w: 0, d: 0, l: 0, gf: 0, ga: 0, pts: 0, cs: 0, win: [[0, 0, 0, 0], [0, 0, 0, 0]], halves: { us: [0, 0], them: [0, 0] }, first: { for: 0, against: 0 }, firstPts: 0, yc: 0, results: [], scorers: {} };
+    o.matches.filter(m => (m.homeTeamId === t.id || m.awayTeamId === t.id) && m.status === 'FINISHED' && m.homeScore != null)
+      .sort((a, b) => a.timestamp < b.timestamp ? -1 : 1)
+      .forEach(m => {
+        const home = m.homeTeamId === t.id, side = home ? 'HOME' : 'AWAY';
+        const gf = home ? m.homeScore : m.awayScore, ga = home ? m.awayScore : m.homeScore;
+        const res = gf > ga ? 'W' : gf < ga ? 'L' : 'D';
+        r.p++; r.gf += gf; r.ga += ga; r[res.toLowerCase()]++; r.pts += res === 'W' ? 3 : res === 'D' ? 1 : 0;
+        if (!ga) r.cs++;
+        const ev = [...(o.events[m.id] || [])].sort((a, b) => a.minute - b.minute);
+        let first = null;
+        const goals = [];
+        ev.forEach(e => {
+          if (e.type === 'GOAL') {
+            const us = e.isOwnGoal ? e.scoringTeam === side : e.team === side;
+            r.win[us ? 0 : 1][winIdx(e.minute)]++;
+            r.halves[us ? 'us' : 'them'][e.minute <= hl ? 0 : 1]++;
+            if (!first) first = us ? 'for' : 'against';
+            if (us && !e.isOwnGoal) r.scorers[e.playerId || e.player] = (r.scorers[e.playerId || e.player] || 0) + 1;
+            goals.push({ min: e.minute, us, player: e.player, og: !!e.isOwnGoal, pk: !!e.isPK });
+          } else if (e.type === 'YELLOW_CARD' && e.team === side) r.yc++;
+        });
+        if (first) { r.first[first]++; if (first === 'for') r.firstPts += res === 'W' ? 3 : res === 'D' ? 1 : 0; }
+        const opp = o.teams.find(x => x.id === (home ? m.awayTeamId : m.homeTeamId));
+        r.results.push({ round: m.round, date: m.timestamp.slice(0, 10), opp: opp ? opp.name : '', home, gf, ga, res, goals, videos: m.videoUrls });
+      });
+    r.roster = o.players.filter(p => p.teamId === t.id).map(p => ({ id: p.id, no: p.number, name: p.name }));
+    return r;
+  }
+
+  const goalLine = gs => gs.length ? `<div class="gl">${gs.map(g => `<span class="${g.us ? 'f' : 'a'}"><span class="num">${g.min}'</span>${esc(g.player)}${g.og ? '（烏龍）' : ''}${g.pk ? ' PK' : ''}</span>`).join('')}</div>` : '';
+
+  function tape(A, B, hA, hB) {
+    const st = D.team.standings;
+    const rk = n => { const i = st.rows.findIndex(r => r.team === n); return i < 0 ? '–' : '#' + (i + 1); };
+    const pg = (v, p) => p ? v / p : 0;
+    const f1 = v => v.toFixed(1);
+    const form = t => `<div class="form sm">${t.results.map(r => `<i class="${r.res}" title="R${r.round} ${esc(short(r.opp))} ${r.gf}–${r.ga}">${r.res === 'W' ? '勝' : r.res === 'L' ? '負' : '和'}</i>`).join('') || '<span class="muted">–</span>'}</div>`;
+    const rows = [
+      ['排名', rk(A.name), rk(B.name)],
+      ['積分', A.pts, B.pts],
+      ['勝–和–負', `${A.w}–${A.d}–${A.l}`, `${B.w}–${B.d}–${B.l}`],
+      ['場均進球', pg(A.gf, A.p), pg(B.gf, B.p), 1],
+      ['場均失球', pg(A.ga, A.p), pg(B.ga, B.p), 1],
+      ['先進球', `${A.first.for}/${A.p}`, `${B.first.for}/${B.p}`],
+      ['零封', A.cs, B.cs],
+      ['黃牌', A.yc, B.yc],
+      ['上季', hA ? `${hA.league} 第 ${hA.rank} 名` : '–', hB ? `${hB.league} 第 ${hB.rank} 名` : '–']
+    ];
+    return `<div class="tape">
+      <div class="tp-h"><div>${crest(A.name)}<b>鳥仕</b>${form(A)}</div><div>${crest(B.name)}<b>${esc(short(B.name))}</b>${form(B)}</div></div>
+      ${rows.map(([k, a, b, bar], i) => {
+        if (!bar) return `<div class="tp-r"><span class="num a">${a}</span><span class="k">${k}</span><span class="num b">${b}</span></div>`;
+        const mx = Math.max(a, b, .1);
+        return `<div class="tp-r bar"><span class="num a">${f1(a)}</span><span class="k">${k}</span><span class="num b">${f1(b)}</span>
+          <span class="tb a"><i class="grow-x" style="width:${a / mx * 100}%;--d:${i}"></i></span><span class="tb b"><i class="grow-x" style="width:${b / mx * 100}%;--d:${i}"></i></span></div>`;
+      }).join('')}
+    </div>`;
+  }
+
+  function videoScout(m) {
+    const pv = m.preview;
+    if (!pv) return '';
+    const secs = (pv.sections || []).filter(s => s.items && s.items.length);
+    const dg = pv.diagrams || [];
+    if (!secs.length && !dg.length) return '';
+    const span = secs.length === 1 ? 'c12' : 'c6';
+    return `${secs.map((s, i) => `<section class="card ${span}">${head(esc(s.kicker || 'Scouting'), esc(s.title), i === 0 && pv.source ? esc(pv.source) : '')}${rvList(s.items, s.tone || 'find')}</section>`).join('')}
+      ${dg.map((d, i) => `<section class="card c6">${head('Pattern', esc(d.label || '站位圖'))}<div data-pv-diagram="${i}"></div></section>`).join('')}`;
+  }
+
+  function previewPage(m) {
+    const A = offTeam(D.team.name), B = offTeam(m.opponent);
+    if (!A || !B) return previewCards(m) + (m.preview ? `<div class="grid" style="margin-top:16px">${videoScout(m)}</div>` : '');
+    const H = (D.hist && D.hist.teams) || {};
+    const hA = H[D.team.name], hB = H[m.opponent];
+    // 交手：本季已賽＋上季
+    const h2h = matches().filter(x => x.status === 'played' && x.opponent === m.opponent && x.round < m.round).map(x => {
+      const sc = scoreOf(x);
+      return { season: D.team.season, date: x.date, home: x.home, gf: sc.us, ga: sc.them, goals: sortEvents(x.events).filter(e => e.type === 'goal').map(e => ({ min: e.min, us: e.side === 'us', player: scorerName(e) })), id: x.id };
+    }).concat(hA ? hA.results.filter(r => r.opp === m.opponent).map(r => ({ season: D.hist.season, ...r })) : [])
+      .sort((a, b) => a.date < b.date ? 1 : -1);
+    const h2hHtml = h2h.length ? `<ul class="fx h2h">${h2h.map(r => {
+      const res = r.gf > r.ga ? 'W' : r.gf < r.ga ? 'L' : 'D';
+      const inner = `<span class="rd">${esc(String(r.season).replace(/^20(\d\d)-(\d\d)$/, '$1/$2'))}</span>
+        <span class="op"><span>${r.home ? '主場' : '客場'}<small>${fmtDate(r.date)}</small>${goalLine(r.goals)}</span></span>
+        <span class="res"><span class="num">${r.gf}–${r.ga}</span>${resBadge(res)}</span>`;
+      return `<li>${r.id ? `<a href="#/m/${r.id}">${inner}</a>` : `<div class="row">${inner}</div>`}</li>`;
+    }).join('')}</ul>` : '<p class="empty">—</p>';
+    const resHtml = B.results.length ? `<ul class="fx">${B.results.map(r => `<li><div class="row">
+        <span class="rd">R${r.round}</span>
+        <span class="op">${crest(r.opp)}<span>${r.home ? '主' : '客'} vs ${esc(short(r.opp))}<small>${fmtDate(r.date)}</small>${goalLine(r.goals)}</span></span>
+        <span class="res"><span class="num">${r.gf}–${r.ga}</span>${resBadge(r.res)}</span></div></li>`).join('')}</ul>` : '<p class="empty">—</p>';
+    const lastSeason = hB ? `<div class="sublabel">${esc(D.hist.season.replace(/^20(\d\d)-(\d\d)$/, '$1/$2'))} · ${hB.league}</div>
+      <div class="ls num">第 ${hB.rank}/${hB.of} 名<span>${hB.w}–${hB.d}–${hB.l}</span><span>進 ${hB.gf}</span><span>失 ${hB.ga}</span></div>` : '';
+    // 名單：本季、上季進球
+    const lastNames = new Set(hB ? hB.roster : []);
+    const ros = B.roster.map(p => ({ ...p, g: B.scorers[p.id] || 0, lg: hB && lastNames.has(p.name) ? (hB.scorers[p.name] || 0) : null }))
+      .sort((a, b) => b.g - a.g || (b.lg || 0) - (a.lg || 0) || a.no - b.no);
+    const back = ros.filter(p => p.lg != null).length;
+    const tiles = (k, a, b) => `<div class="tile"><div class="v num">${a}<small>–${b}</small></div><div class="k">${k}</div></div>`;
+    return `<div class="grid pv">
+      <section class="card c12">${head('Tale of the tape', '雙方比較', `第 ${D.team.standings.afterRound} 輪後`)}${tape(A, B, hA, hB)}</section>
+      ${videoScout(m)}
+      <section class="card c7">${head('Opponent results', '對手賽果')}${resHtml}${lastSeason}</section>
+      <section class="card c5">${head('Head to head', '交手紀錄', h2h.length ? `${h2h.filter(r => r.gf > r.ga).length}勝 ${h2h.filter(r => r.gf === r.ga).length}和 ${h2h.filter(r => r.gf < r.ga).length}負` : '')}${h2hHtml}</section>
+      <section class="card c8">${head('Goal timing', '對手進失球時段', `<span class="legend"><span><i class="sw o0"></i>進球</span><span><i class="sw o1"></i>失球</span></span>`)}${windowChart({ win: B.win }, 'opp')}</section>
+      <section class="card c4 conc">${head('By half', '對手上下半場')}
+        <div class="tiles">${tiles('上半場 進–失', B.halves.us[0], B.halves.them[0])}${tiles('下半場 進–失', B.halves.us[1], B.halves.them[1])}</div>
+        <div class="sublabel">先進球後</div>
+        <div class="ls num">${B.first.for} 場<span>得 ${B.firstPts} 分</span></div>
+        <div class="sublabel">先失球</div>
+        <div class="ls num">${B.first.against} 場</div>
+      </section>
+      <section class="card c12">${head('Squad', '對手名單', `${ros.length} 人${hB ? ` · 上季留隊 ${back}` : ''}`)}
+        <ul class="xi sq">${ros.map(p => {
+          const sub = [p.g ? `本季 ${p.g} 球` : '', p.lg ? `上季 ${p.lg} 球` : '', hB && p.lg == null ? '新加入' : ''].filter(Boolean).join(' · ');
+          return `<li><span class="shirt">${esc(p.no)}</span><span>${esc(p.name)}${sub ? `<small>${sub}</small>` : ''}</span></li>`;
+        }).join('')}</ul></section>
+    </div>`;
   }
 
   function previewCards(m) {
@@ -582,7 +799,11 @@
         : `<span class="when"><span class="num">${esc(o.min)}</span><small>${esc(o.video)}</small></span>`;
       return `<li>${when}<span>${esc(o.text)}</span></li>`;
     }).join('');
+    const tr = rv.trend;
     panel.innerHTML = `<div class="rv">
+      ${rv.findings && rv.findings.length ? `<section class="card c12">${head('Video analysis', '影片分析', rv.source ? esc(rv.source) : '')}${rvList(rv.findings, 'find')}</section>` : ''}
+      ${tr ? `<section class="card c7">${head('Defensive line', '防線高度', '最深 3 人離球門線 · m')}${trendChart(m, tr)}</section>
+        <section class="card c5">${head('Shape', '隊形')}${trendTable(tr)}</section>` : ''}
       ${cards.map(c => c.replace('card c4', 'card ' + span)).join('')}
       ${obs ? `<section class="card c12">${head('Video notes', '影片筆記')}<ul class="obs">${obs}</ul></section>` : ''}
     </div>`;
@@ -619,17 +840,21 @@
     box.innerHTML = `${frames.length > 1
       ? `<div class="frames" role="group">${frames.map((f, i) => `<button type="button" class="chip${i ? '' : ' on'}" aria-pressed="${!i}" data-i="${i}">${i + 1} · ${esc(f.label || '')}</button>`).join('')}</div>`
       : (frames[0].label ? `<div class="frames"><span class="chip on">${esc(frames[0].label)}</span></div>` : '')}
-      <div class="pitch-wrap"></div>${legendPitch(kinds)}`;
-    const { svg } = Pitch.render(box.querySelector('.pitch-wrap'), frames[0], { label: frames[0].label });
+      <div class="pitch-wrap"></div>${frames.some(f => f.note) ? `<p class="fnote">${esc(frames[0].note || '')}</p>` : ''}${legendPitch(kinds, frames)}`;
+    const { svg } = Pitch.render(box.querySelector('.pitch-wrap'), frames[0], { label: frames[0].label, crop: diagram.crop });
+    const note = box.querySelector('.fnote');
     box.querySelectorAll('[data-i]').forEach(b => b.onclick = () => {
       box.querySelectorAll('[data-i]').forEach(x => { const on = x === b; x.classList.toggle('on', on); x.setAttribute('aria-pressed', on); });
-      Pitch.update(svg, frames[+b.dataset.i]);
+      const f = frames[+b.dataset.i];
+      Pitch.update(svg, f);
+      if (note) note.textContent = f.note || '';
     });
   }
 
-  const legendPitch = kinds => {
+  const legendPitch = (kinds, frames = []) => {
     const K = { pass: '傳球', run: '跑位', dribble: '帶球', shot: '射門' };
-    return `<div class="plegend"><span><i class="tk us"></i>鳥仕</span><span><i class="tk them"></i>對手</span>
+    const est = frames.some(f => (f.us || []).some(p => p.est));
+    return `<div class="plegend"><span><i class="tk us"></i>鳥仕</span><span><i class="tk them"></i>對手</span>${est ? '<span><i class="tk est"></i>推測</span>' : ''}
       ${Object.keys(K).filter(k => kinds.has(k)).map(k => `<span><i class="ln ${k}"></i>${K[k]}</span>`).join('')}</div>`;
   };
 
@@ -682,7 +907,7 @@
           ${head('Squad', '球員', `${s.played.length} 場`)}
           <div class="scroll"><table class="t sticky players" id="ptbl"></table></div>
         </section>
-        <section class="card c4">${head('Staff', '職員')}
+        <section class="card c4 self-start">${head('Staff', '職員')}
           <ul class="staff">${D.team.staff.map(x => `<li><span>${esc(x.role)}</span><b>${esc(x.name)}</b></li>`).join('')}</ul>
         </section>
       </div>`, '球員');
@@ -1167,10 +1392,13 @@
     document.body.classList.toggle('editor', EDITOR);
     try {
       const off = window.Official ? Official.fetchAll(4000).catch(err => { console.warn('official', err); return null; }) : Promise.resolve(null);
+      const hist = fetch('data/history.json').then(r => r.ok ? r.json() : null).catch(() => null);
       const [team, ms, boards] = await Promise.all(['data/team.json', 'data/matches.json', 'data/boards.json'].map(u => fetch(u, { cache: 'no-cache' }).then(r => { if (!r.ok) throw new Error(u); return r.json(); })));
       D.team = team; D.published = ms; D.boards = boards;
       const o = await off;
       if (o) try { D.official = Official.apply(D, o); } catch (err) { console.warn('official apply', err); }
+      if (o) D.off = o;
+      D.hist = await hist;
       loadDraft();
       window.addEventListener('hashchange', route);
       window.addEventListener('pagehide', () => { if (D.work) saveDraft(); });

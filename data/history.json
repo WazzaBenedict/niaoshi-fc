@@ -1,0 +1,696 @@
+{
+ "season": "2025-26",
+ "teams": {
+  "台南鳥仕足球俱樂部": {
+   "league": "L2",
+   "rank": 5,
+   "of": 6,
+   "roster": [
+    "于克偉",
+    "于克元",
+    "劉康任",
+    "吳昱陞",
+    "戴威閎",
+    "李家諾",
+    "林耀強",
+    "王志誠",
+    "王竣弘",
+    "翁吉韡",
+    "蔡軒誠",
+    "蘇智龍",
+    "許御力",
+    "謝俊杰",
+    "鄭祖鏗",
+    "陳光禪",
+    "陳學璋",
+    "陳宇翔",
+    "陳遠泰",
+    "高義莉",
+    "黃首駿"
+   ],
+   "p": 10,
+   "w": 3,
+   "d": 3,
+   "l": 4,
+   "gf": 13,
+   "ga": 16,
+   "pts": 12,
+   "results": [
+    {
+     "round": 1,
+     "date": "2025-10-19",
+     "opp": "PPI TAINAN",
+     "home": false,
+     "gf": 1,
+     "ga": 0,
+     "goals": [
+      {
+       "min": 25,
+       "us": true,
+       "player": "王竣弘"
+      }
+     ]
+    },
+    {
+     "round": 2,
+     "date": "2025-11-02",
+     "opp": "瘋Dog",
+     "home": false,
+     "gf": 0,
+     "ga": 4,
+     "goals": [
+      {
+       "min": 4,
+       "us": false,
+       "player": "文俊偉"
+      },
+      {
+       "min": 12,
+       "us": false,
+       "player": "王亦瑋"
+      },
+      {
+       "min": 13,
+       "us": false,
+       "player": "戴威閎"
+      },
+      {
+       "min": 33,
+       "us": false,
+       "player": "戴威閎"
+      }
+     ]
+    },
+    {
+     "round": 3,
+     "date": "2025-11-16",
+     "opp": "鹿逐俱樂部",
+     "home": true,
+     "gf": 4,
+     "ga": 0,
+     "goals": [
+      {
+       "min": 19,
+       "us": true,
+       "player": "蔡軒誠"
+      },
+      {
+       "min": 28,
+       "us": true,
+       "player": "王竣弘"
+      },
+      {
+       "min": 33,
+       "us": true,
+       "player": "林耀強"
+      },
+      {
+       "min": 36,
+       "us": true,
+       "player": "王竣弘"
+      }
+     ]
+    },
+    {
+     "round": 4,
+     "date": "2025-12-07",
+     "opp": "蒼龍FC",
+     "home": true,
+     "gf": 0,
+     "ga": 0,
+     "goals": []
+    },
+    {
+     "round": 5,
+     "date": "2026-01-11",
+     "opp": "屏東野猿足球俱樂部",
+     "home": false,
+     "gf": 0,
+     "ga": 5,
+     "goals": [
+      {
+       "min": 10,
+       "us": false,
+       "player": "李偲瑋"
+      },
+      {
+       "min": 27,
+       "us": false,
+       "player": "林韋堯"
+      },
+      {
+       "min": 31,
+       "us": false,
+       "player": "連哲緯"
+      },
+      {
+       "min": 36,
+       "us": false,
+       "player": "李偲瑋"
+      },
+      {
+       "min": 36,
+       "us": false,
+       "player": "邱文良"
+      }
+     ]
+    },
+    {
+     "round": 6,
+     "date": "2026-02-08",
+     "opp": "PPI TAINAN",
+     "home": true,
+     "gf": 0,
+     "ga": 1,
+     "goals": [
+      {
+       "min": 11,
+       "us": false,
+       "player": "布丹"
+      }
+     ]
+    },
+    {
+     "round": 7,
+     "date": "2026-03-08",
+     "opp": "瘋Dog",
+     "home": true,
+     "gf": 3,
+     "ga": 4,
+     "goals": [
+      {
+       "min": 4,
+       "us": true,
+       "player": "陳宇翔"
+      },
+      {
+       "min": 7,
+       "us": false,
+       "player": "劉力瑋"
+      },
+      {
+       "min": 17,
+       "us": false,
+       "player": "劉力瑋"
+      },
+      {
+       "min": 18,
+       "us": true,
+       "player": "高義莉"
+      },
+      {
+       "min": 28,
+       "us": false,
+       "player": "王亦瑋"
+      },
+      {
+       "min": 30,
+       "us": true,
+       "player": "蘇智龍"
+      },
+      {
+       "min": 39,
+       "us": false,
+       "player": "劉力瑋"
+      }
+     ]
+    },
+    {
+     "round": 8,
+     "date": "2026-03-22",
+     "opp": "鹿逐俱樂部",
+     "home": false,
+     "gf": 3,
+     "ga": 0,
+     "goals": [
+      {
+       "min": 19,
+       "us": true,
+       "player": "吳昱陞"
+      },
+      {
+       "min": 28,
+       "us": true,
+       "player": "林耀強"
+      },
+      {
+       "min": 32,
+       "us": true,
+       "player": "陳遠泰"
+      }
+     ]
+    },
+    {
+     "round": 9,
+     "date": "2026-04-12",
+     "opp": "蒼龍FC",
+     "home": false,
+     "gf": 1,
+     "ga": 1,
+     "goals": [
+      {
+       "min": 12,
+       "us": true,
+       "player": "蘇智龍"
+      },
+      {
+       "min": 37,
+       "us": false,
+       "player": "潘晨維"
+      }
+     ]
+    },
+    {
+     "round": 10,
+     "date": "2026-04-26",
+     "opp": "屏東野猿足球俱樂部",
+     "home": true,
+     "gf": 1,
+     "ga": 1,
+     "goals": [
+      {
+       "min": 19,
+       "us": true,
+       "player": "陳宇翔"
+      },
+      {
+       "min": 32,
+       "us": false,
+       "player": "邱文良"
+      }
+     ]
+    }
+   ],
+   "scorers": {
+    "王竣弘": 3,
+    "蔡軒誠": 1,
+    "林耀強": 2,
+    "陳宇翔": 2,
+    "高義莉": 1,
+    "蘇智龍": 2,
+    "吳昱陞": 1,
+    "陳遠泰": 1
+   }
+  },
+  "鹿逐俱樂部": {
+   "league": "L2",
+   "rank": 6,
+   "of": 6,
+   "roster": [
+    "宋映德",
+    "方韻雅",
+    "李修沛",
+    "李祐任",
+    "林伯仲",
+    "林冠宇",
+    "林宜蓁",
+    "林敬祐",
+    "梶原航",
+    "王子豪",
+    "蔡昀晏",
+    "謝詒婷",
+    "鐘佳勳",
+    "陳泰盛",
+    "陳穧元",
+    "陳韋呈",
+    "陳麒竣"
+   ],
+   "p": 10,
+   "w": 0,
+   "d": 0,
+   "l": 10,
+   "gf": 6,
+   "ga": 46,
+   "pts": 0,
+   "results": [
+    {
+     "round": 1,
+     "date": "2025-10-19",
+     "opp": "屏東野猿足球俱樂部",
+     "home": true,
+     "gf": 1,
+     "ga": 2,
+     "goals": [
+      {
+       "min": 25,
+       "us": true,
+       "player": "陳麒竣"
+      },
+      {
+       "min": 25,
+       "us": false,
+       "player": "吳明遠"
+      },
+      {
+       "min": 32,
+       "us": false,
+       "player": "吳明遠"
+      }
+     ]
+    },
+    {
+     "round": 2,
+     "date": "2025-11-02",
+     "opp": "PPI TAINAN",
+     "home": false,
+     "gf": 0,
+     "ga": 6,
+     "goals": [
+      {
+       "min": 9,
+       "us": false,
+       "player": "優沙"
+      },
+      {
+       "min": 21,
+       "us": false,
+       "player": "高世科"
+      },
+      {
+       "min": 30,
+       "us": false,
+       "player": "拉非"
+      },
+      {
+       "min": 32,
+       "us": false,
+       "player": "YEHUDA GAGAH WICAKSONO"
+      },
+      {
+       "min": 37,
+       "us": false,
+       "player": "優沙"
+      },
+      {
+       "min": 38,
+       "us": false,
+       "player": "YEHUDA GAGAH WICAKSONO"
+      }
+     ]
+    },
+    {
+     "round": 3,
+     "date": "2025-11-16",
+     "opp": "台南鳥仕足球俱樂部",
+     "home": false,
+     "gf": 0,
+     "ga": 4,
+     "goals": [
+      {
+       "min": 19,
+       "us": false,
+       "player": "蔡軒誠"
+      },
+      {
+       "min": 28,
+       "us": false,
+       "player": "王竣弘"
+      },
+      {
+       "min": 33,
+       "us": false,
+       "player": "林耀強"
+      },
+      {
+       "min": 36,
+       "us": false,
+       "player": "王竣弘"
+      }
+     ]
+    },
+    {
+     "round": 4,
+     "date": "2025-12-07",
+     "opp": "瘋Dog",
+     "home": false,
+     "gf": 1,
+     "ga": 6,
+     "goals": [
+      {
+       "min": 3,
+       "us": false,
+       "player": "張博宇"
+      },
+      {
+       "min": 8,
+       "us": false,
+       "player": "陳建宏"
+      },
+      {
+       "min": 9,
+       "us": false,
+       "player": "王亦瑋"
+      },
+      {
+       "min": 17,
+       "us": false,
+       "player": "戴威閎"
+      },
+      {
+       "min": 22,
+       "us": false,
+       "player": "趙學邦"
+      },
+      {
+       "min": 32,
+       "us": false,
+       "player": "張博宇"
+      },
+      {
+       "min": 33,
+       "us": true,
+       "player": "陳麒竣"
+      }
+     ]
+    },
+    {
+     "round": 5,
+     "date": "2026-01-11",
+     "opp": "蒼龍FC",
+     "home": true,
+     "gf": 0,
+     "ga": 7,
+     "goals": [
+      {
+       "min": 15,
+       "us": false,
+       "player": "潘晨維"
+      },
+      {
+       "min": 19,
+       "us": false,
+       "player": "林湧鈞"
+      },
+      {
+       "min": 25,
+       "us": false,
+       "player": "潘晨維"
+      },
+      {
+       "min": 27,
+       "us": false,
+       "player": "林聖恩"
+      },
+      {
+       "min": 28,
+       "us": false,
+       "player": "潘晨維"
+      },
+      {
+       "min": 29,
+       "us": false,
+       "player": "潘晨維"
+      },
+      {
+       "min": 32,
+       "us": false,
+       "player": "林湧鈞"
+      }
+     ]
+    },
+    {
+     "round": 6,
+     "date": "2026-02-08",
+     "opp": "屏東野猿足球俱樂部",
+     "home": false,
+     "gf": 1,
+     "ga": 3,
+     "goals": [
+      {
+       "min": 18,
+       "us": false,
+       "player": "林韋堯"
+      },
+      {
+       "min": 21,
+       "us": false,
+       "player": "吳明興"
+      },
+      {
+       "min": 30,
+       "us": true,
+       "player": "陳麒竣"
+      },
+      {
+       "min": 33,
+       "us": false,
+       "player": "林韋堯"
+      }
+     ]
+    },
+    {
+     "round": 7,
+     "date": "2026-03-08",
+     "opp": "PPI TAINAN",
+     "home": true,
+     "gf": 1,
+     "ga": 6,
+     "goals": [
+      {
+       "min": 1,
+       "us": true,
+       "player": "林敬祐"
+      },
+      {
+       "min": 12,
+       "us": false,
+       "player": "蘇凡迪"
+      },
+      {
+       "min": 22,
+       "us": false,
+       "player": "布丹"
+      },
+      {
+       "min": 24,
+       "us": false,
+       "player": "伊拉曼"
+      },
+      {
+       "min": 29,
+       "us": false,
+       "player": "陳泰盛",
+       "og": true
+      },
+      {
+       "min": 32,
+       "us": false,
+       "player": "YEHUDA GAGAH WICAKSONO"
+      },
+      {
+       "min": 39,
+       "us": false,
+       "player": "布丹"
+      }
+     ]
+    },
+    {
+     "round": 8,
+     "date": "2026-03-22",
+     "opp": "台南鳥仕足球俱樂部",
+     "home": true,
+     "gf": 0,
+     "ga": 3,
+     "goals": [
+      {
+       "min": 19,
+       "us": false,
+       "player": "吳昱陞"
+      },
+      {
+       "min": 28,
+       "us": false,
+       "player": "林耀強"
+      },
+      {
+       "min": 32,
+       "us": false,
+       "player": "陳遠泰"
+      }
+     ]
+    },
+    {
+     "round": 9,
+     "date": "2026-04-12",
+     "opp": "瘋Dog",
+     "home": true,
+     "gf": 1,
+     "ga": 6,
+     "goals": [
+      {
+       "min": 2,
+       "us": false,
+       "player": "吳亦民"
+      },
+      {
+       "min": 12,
+       "us": false,
+       "player": "張博宇"
+      },
+      {
+       "min": 13,
+       "us": false,
+       "player": "劉力瑋"
+      },
+      {
+       "min": 17,
+       "us": true,
+       "player": "陳泰盛"
+      },
+      {
+       "min": 24,
+       "us": false,
+       "player": "劉力瑋"
+      },
+      {
+       "min": 35,
+       "us": false,
+       "player": "劉力瑋"
+      },
+      {
+       "min": 36,
+       "us": false,
+       "player": "吳亦民"
+      }
+     ]
+    },
+    {
+     "round": 10,
+     "date": "2026-04-26",
+     "opp": "蒼龍FC",
+     "home": false,
+     "gf": 1,
+     "ga": 3,
+     "goals": [
+      {
+       "min": 10,
+       "us": false,
+       "player": "郭彥廷"
+      },
+      {
+       "min": 20,
+       "us": false,
+       "player": "毛邦澤"
+      },
+      {
+       "min": 28,
+       "us": false,
+       "player": "洪子程"
+      },
+      {
+       "min": 40,
+       "us": true,
+       "player": "梶原航"
+      }
+     ]
+    }
+   ],
+   "scorers": {
+    "陳麒竣": 3,
+    "林敬祐": 1,
+    "陳泰盛": 1,
+    "梶原航": 1
+   }
+  }
+ }
+}

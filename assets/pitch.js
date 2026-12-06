@@ -25,13 +25,12 @@
     const m = 2;
     el('rect', { x: m, y: m, width: W - 2 * m, height: H - 2 * m, class: 'pf-line' }, g);
     el('line', { x1: m, y1: H / 2, x2: W - m, y2: H / 2, class: 'pf-line' }, g);
-    el('circle', { cx: W / 2, cy: H / 2, r: 6, class: 'pf-line' }, g);
+    // 比例依仁德文賢國中場地量測：40 × 63.7 m，禁區 29.2 × 12.6 m，球門 5 m
+    el('circle', { cx: W / 2, cy: H / 2, r: 7.8, class: 'pf-line' }, g);
     el('circle', { cx: W / 2, cy: H / 2, r: 0.6, class: 'pf-dot' }, g);
-    const paW = W * 0.56, paD = 15, gaW = W * 0.3, gaD = 5.5, goalW = 9;
+    const paW = 46.7, paD = 19, goalW = 8;
     [[m, 1], [H - m, -1]].forEach(([y0, dir]) => {
       el('rect', { x: (W - paW) / 2, y: dir === 1 ? y0 : y0 - paD, width: paW, height: paD, class: 'pf-line' }, g);
-      el('rect', { x: (W - gaW) / 2, y: dir === 1 ? y0 : y0 - gaD, width: gaW, height: gaD, class: 'pf-line' }, g);
-      el('circle', { cx: W / 2, cy: y0 + dir * 10, r: 0.6, class: 'pf-dot' }, g);
       el('rect', { x: (W - goalW) / 2, y: dir === 1 ? y0 - 1.6 : y0, width: goalW, height: 1.6, class: 'pf-goal' }, g);
     });
     el('text', { x: W / 2, y: -1.6, class: 'pf-caption' }, svg).textContent = '進攻方向 ↑';
@@ -61,7 +60,7 @@
   }
 
   function token(g, p, side, i) {
-    const t = el('g', { class: `pf-token pf-${side}${p.hl ? ' pf-hl' : ''}`, 'data-side': side, 'data-i': i }, g);
+    const t = el('g', { class: `pf-token pf-${side}${p.hl ? ' pf-hl' : ''}${p.est ? ' pf-est' : ''}${String(p.no) === '99' && side === 'us' ? ' pf-gk' : ''}`, 'data-side': side, 'data-i': i }, g);
     place(t, p.x, p.y);
     el('circle', { r: R + 1.6, class: 'pf-hit' }, t);
     el('circle', { r: R, class: 'pf-body' }, t);
@@ -91,8 +90,10 @@
   function render(container, board, opts = {}) {
     container.innerHTML = '';
     const id = 'pf' + (++uid);
-    const svg = el('svg', { viewBox: `-1 -4.5 ${W + 2} ${H + 9}`, class: 'pitch-svg', role: 'img', 'aria-label': opts.label || '站位圖' });
+    const vb = opts.crop ? `-1 ${opts.crop[0]} ${W + 2} ${opts.crop[1] - opts.crop[0]}` : `-1 -4.5 ${W + 2} ${H + 9}`;
+    const svg = el('svg', { viewBox: vb, class: 'pitch-svg', role: 'img', 'aria-label': opts.label || '站位圖' });
     svg.dataset.pid = id;
+    if (opts.crop) svg.classList.add('crop');
     defs(svg, id);
     drawField(svg);
     drawTokens(svg, board);
@@ -113,6 +114,8 @@
         if (!n) { n = token(g, p, side, i); n.classList.add('enter'); return; }
         place(n, p.x, p.y);
         n.querySelector('.pf-num').textContent = p.no != null && p.no !== '' ? p.no : '';
+        n.classList.toggle('pf-est', !!p.est);
+        n.classList.toggle('pf-gk', side === 'us' && String(p.no) === '99');
         const lb = n.querySelector('.pf-label');
         if (p.label) { if (lb) lb.textContent = p.label; else el('text', { class: 'pf-label', y: R + 3.1 }, n).textContent = p.label; }
         else if (lb) lb.remove();
