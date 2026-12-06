@@ -996,7 +996,9 @@
     if (st) { st.textContent = ok ? '已存 ' + hm() : '未儲存'; st.className = 'save ' + (ok ? 'ok' : 'err'); }
     return ok;
   }
-  const exportJSON = () => JSON.stringify(D.published.map(p => D.ds.matches[p.id] || p), null, 2) + '\n';
+  // 數字陣列（站位、追蹤座標）寫成一行，檔案小很多
+  const compactNums = t => t.replace(/\[\s*((?:-?\d+(?:\.\d+)?|null)(?:\s*,\s*(?:-?\d+(?:\.\d+)?|null))*)\s*\]/g, (m, inner) => '[' + inner.replace(/\s+/g, '') + ']');
+  const exportJSON = () => compactNums(JSON.stringify(D.published.map(p => D.ds.matches[p.id] || p), null, 2)) + '\n';
 
   // ---------- 計時 ----------
   const clock = (() => { try { return JSON.parse(store.get(CLOCK_KEY) || 'null') || {}; } catch { return {}; } })();

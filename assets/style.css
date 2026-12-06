@@ -634,3 +634,5 @@ details.more summary { font-size: .8rem; color: var(--muted); padding: 10px 0; }
 .pb-cap.on { opacity: 1; }
 .pb-switch { display: flex; justify-content: center; gap: 6px; margin-bottom: 4px; }
 .pb .pb-range { height: 4px; min-height: 0; padding: 0; border: 0; box-shadow: none; }
+.pb-src { text-align: center; font-size: .72rem; color: var(--muted); }
+.pitch-svg.crop .pf-caption { display: none; }

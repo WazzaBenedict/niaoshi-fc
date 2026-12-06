@@ -337,6 +337,7 @@
     const ballNode = clip.ball ? ball(g, { x: 0, y: 0 }) : null;
     const ballTrail = clip.ball ? el('polyline', { class: 'pf-trail ball' }, trails) : null;
     const TRAIL = Math.round(1.6 / dt);
+    const TS = clip.crop ? 0.8 : 1;
     const pt = (p, i) => (p[2 * i] == null || p[2 * i + 1] == null) ? null : [p[2 * i], p[2 * i + 1]];
     const at = (p, time) => {
       const f = Math.min(time / dt, n - 1), i = Math.floor(f), a = f - i;
@@ -367,6 +368,7 @@
     const cap = document.createElement('div');
     cap.className = 'pb-cap';
     container.appendChild(cap);
+    if (clip.source) { const src = document.createElement('div'); src.className = 'pb-src'; src.textContent = clip.source; container.appendChild(src); }
     const range = bar.querySelector('.pb-range'), timeEl = bar.querySelector('.pb-time'), playBtn = bar.querySelector('.pb-play'), spBtn = bar.querySelector('.pb-speed');
 
     let time = 0, playing = false, speed = 1, last = 0, raf = 0;
@@ -374,7 +376,7 @@
       items.forEach(it => {
         const q = at(it.t.p, time);
         it.node.style.opacity = q ? '' : '0';
-        if (q) it.node.style.transform = `translate(${sx(q[0])}px, ${sy(q[1])}px)`;
+        if (q) it.node.style.transform = `translate(${sx(q[0])}px, ${sy(q[1])}px) scale(${TS})`;
         it.trail.setAttribute('points', trailPts(it.t.p, time, q));
       });
       if (ballNode) {
