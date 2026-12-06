@@ -5,7 +5,7 @@
   const SEASON = '2026-27';
   const BASE = `https://raw.githubusercontent.com/dreamsportfootball/d-league/master/data/seasons/${SEASON}/`;
   const MATCH_URL = id => `https://dreamsportfootball.github.io/d-league/schedule/?season=${SEASON}&match=${id}`;
-  const ANALYSIS = ['cause', 'tentative', 'note', 'video', 'diagram', 'assist'];
+  const ANALYSIS = ['cause', 'tentative', 'note', 'video', 'diagram', 'clip', 'assist'];
 
   function get(name, ms) {
     const ctl = new AbortController();

@@ -312,5 +312,112 @@
     };
   }
 
-  window.Pitch = { render, update, editor, shape321, blankFrame };
+
+  // ---------- 動態播放：追蹤資料逐格播放 ----------
+  // clip = { label, half, start:"m:ss", dt, crop, tracks:[{side,no,p:[x,y,...]}], ball:[x,y,...], marks:[{t,label}] }
+  function playback(container, clip) {
+    container.innerHTML = '';
+    container.classList.add('pb');
+    const dt = clip.dt || 0.2;
+    const tracks = clip.tracks || [];
+    const n = Math.max(1, ...tracks.map(t => t.p.length / 2), clip.ball ? clip.ball.length / 2 : 0);
+    const dur = (n - 1) * dt;
+    const stage = document.createElement('div');
+    stage.className = 'pitch-wrap';
+    container.appendChild(stage);
+    const { svg } = render(stage, { us: [], them: [] }, { crop: clip.crop, label: clip.label || '動態' });
+    svg.classList.add('live');
+    const g = svg.querySelector('.pf-tokens');
+    const trails = el('g', { class: 'pf-trails' });
+    svg.insertBefore(trails, g);
+    const items = tracks.map((t, i) => ({
+      t, node: token(g, { no: t.no == null ? '' : t.no, x: 0, y: 0 }, t.side === 'them' ? 'them' : 'us', i),
+      trail: el('polyline', { class: `pf-trail ${t.side === 'them' ? 'them' : 'us'}` }, trails)
+    }));
+    const ballNode = clip.ball ? ball(g, { x: 0, y: 0 }) : null;
+    const ballTrail = clip.ball ? el('polyline', { class: 'pf-trail ball' }, trails) : null;
+    const TRAIL = Math.round(1.6 / dt);
+    const pt = (p, i) => (p[2 * i] == null || p[2 * i + 1] == null) ? null : [p[2 * i], p[2 * i + 1]];
+    const at = (p, time) => {
+      const f = Math.min(time / dt, n - 1), i = Math.floor(f), a = f - i;
+      const q0 = pt(p, i);
+      if (!q0) return null;
+      const q1 = pt(p, i + 1);
+      return q1 && a ? [q0[0] + (q1[0] - q0[0]) * a, q0[1] + (q1[1] - q0[1]) * a] : q0;
+    };
+    const trailPts = (p, time, cur) => {
+      const i = Math.floor(Math.min(time / dt, n - 1));
+      const out = [];
+      for (let k = Math.max(0, i - TRAIL); k <= i; k++) { const q = pt(p, k); if (q) out.push(q); }
+      if (cur) out.push(cur);
+      return out.map(q => `${sx(q[0]).toFixed(2)},${sy(q[1]).toFixed(2)}`).join(' ');
+    };
+    const marks = (clip.marks || []).filter(m => m.t >= 0 && m.t <= dur).sort((a, b) => a.t - b.t);
+    const start = (() => { const m = /^(\d+):(\d{2})$/.exec(clip.start || ''); return m ? +m[1] * 60 + +m[2] : null; })();
+    const clock = s => { const v = Math.max(0, Math.floor(s)); return `${Math.floor(v / 60)}:${String(v % 60).padStart(2, '0')}`; };
+
+    const bar = document.createElement('div');
+    bar.className = 'pb-bar';
+    bar.innerHTML = `<button type="button" class="pb-play" aria-label="播放"><svg viewBox="0 0 16 16" aria-hidden="true"><path class="i-play" d="M5 3.5v9l7.5-4.5z"/><path class="i-pause" d="M4.5 3.5h2.6v9H4.5zM8.9 3.5h2.6v9H8.9z"/></svg></button>
+      <div class="pb-track"><input type="range" class="pb-range" min="0" max="${dur.toFixed(2)}" step="0.01" value="0" aria-label="時間">
+        <div class="pb-marks">${marks.map(m => `<i style="left:${dur ? m.t / dur * 100 : 0}%" title="${String(m.label).replace(/"/g, '&quot;')}"></i>`).join('')}</div></div>
+      <span class="pb-time num"></span>
+      <button type="button" class="pb-speed num" aria-label="速度">1×</button>`;
+    container.appendChild(bar);
+    const cap = document.createElement('div');
+    cap.className = 'pb-cap';
+    container.appendChild(cap);
+    const range = bar.querySelector('.pb-range'), timeEl = bar.querySelector('.pb-time'), playBtn = bar.querySelector('.pb-play'), spBtn = bar.querySelector('.pb-speed');
+
+    let time = 0, playing = false, speed = 1, last = 0, raf = 0;
+    function draw() {
+      items.forEach(it => {
+        const q = at(it.t.p, time);
+        it.node.style.opacity = q ? '' : '0';
+        if (q) it.node.style.transform = `translate(${sx(q[0])}px, ${sy(q[1])}px)`;
+        it.trail.setAttribute('points', trailPts(it.t.p, time, q));
+      });
+      if (ballNode) {
+        const q = at(clip.ball, time);
+        ballNode.style.opacity = q ? '' : '0';
+        if (q) ballNode.style.transform = `translate(${sx(q[0])}px, ${sy(q[1])}px)`;
+        ballTrail.setAttribute('points', trailPts(clip.ball, time, q));
+      }
+      range.value = time;
+      range.style.setProperty('--p', (dur ? time / dur * 100 : 0) + '%');
+      timeEl.textContent = start != null ? clock(start + time) : `${time.toFixed(1)} s`;
+      let m = null;
+      marks.forEach(x => { if (x.t <= time + 1e-6) m = x; });
+      const txt = m && time - m.t < 2.5 ? m.label : '';
+      if (cap.textContent !== txt) { cap.textContent = txt; cap.classList.toggle('on', !!txt); }
+    }
+    function tick(ts) {
+      if (!playing) return;
+      if (!container.isConnected) { playing = false; return; }
+      time = Math.min(dur, time + (ts - last) / 1000 * speed);
+      last = ts;
+      draw();
+      if (time >= dur) { setPlaying(false); return; }
+      raf = requestAnimationFrame(tick);
+    }
+    function setPlaying(on) {
+      playing = on;
+      playBtn.classList.toggle('on', on);
+      playBtn.setAttribute('aria-label', on ? '暫停' : '播放');
+      cancelAnimationFrame(raf);
+      if (on) {
+        if (time >= dur) time = 0;
+        last = performance.now();
+        raf = requestAnimationFrame(tick);
+      }
+    }
+    playBtn.onclick = () => setPlaying(!playing);
+    range.oninput = () => { time = +range.value; draw(); };
+    const SPEEDS = [0.5, 1, 2];
+    spBtn.onclick = () => { speed = SPEEDS[(SPEEDS.indexOf(speed) + 1) % SPEEDS.length]; spBtn.textContent = speed + '×'; };
+    draw();
+    return { play: () => setPlaying(true), pause: () => setPlaying(false), seek: t => { time = Math.max(0, Math.min(dur, t)); draw(); }, duration: dur };
+  }
+
+  window.Pitch = { render, update, editor, shape321, blankFrame, playback };
 })();

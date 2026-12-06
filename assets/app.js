@@ -399,7 +399,7 @@
     const evs = sortEvents(m.events);
     const conceded = played ? evs.filter(e => e.type === 'goal' && e.side === 'them') : [];
     const rv = m.review || {};
-    const hasReview = ['observations', 'good', 'improve', 'plan', 'findings'].some(k => rv[k] && rv[k].length) || !!rv.trend;
+    const hasReview = ['observations', 'good', 'improve', 'plan', 'findings', 'clips'].some(k => rv[k] && rv[k].length) || !!rv.trend;
     const ps = !!(m.playerStats && Object.keys(m.playerStats).length);
     const hasData = ps || !!onPitch(m);
     const hasLineup = !!(m.lineup && m.lineup.starters && m.lineup.starters.length);
@@ -485,7 +485,7 @@
   }
 
   function panelSummary(panel, m, { evs, played, rv }) {
-    if (!played) { panel.innerHTML = previewPage(m); panel.querySelectorAll('[data-pv-diagram]').forEach(box => mountViewer(box, m.preview.diagrams[+box.dataset.pvDiagram].diagram)); return; }
+    if (!played) { panel.innerHTML = previewPage(m); panel.querySelectorAll('[data-pv-diagram]').forEach(box => mountViewer(box, m.preview.diagrams[+box.dataset.pvDiagram].diagram)); if (m.preview) mountClips(panel, m.preview.clips, 'pv-clip'); return; }
     let us = 0, them = 0, halfShown = false;
     const hl = halfLen(m);
     const fmt = () => hScore(m, us, them);
@@ -672,10 +672,11 @@
     if (!pv) return '';
     const secs = (pv.sections || []).filter(s => s.items && s.items.length);
     const dg = pv.diagrams || [];
-    if (!secs.length && !dg.length) return '';
+    if (!secs.length && !dg.length && !(pv.clips && pv.clips.length)) return '';
     const span = secs.length === 1 ? 'c12' : 'c6';
     return `${secs.map((s, i) => `<section class="card ${span}">${head(esc(s.kicker || 'Scouting'), esc(s.title), i === 0 && pv.source ? esc(pv.source) : '')}${rvList(s.items, s.tone || 'find')}</section>`).join('')}
-      ${dg.map((d, i) => `<section class="card c6">${head('Pattern', esc(d.label || '站位圖'))}<div data-pv-diagram="${i}"></div></section>`).join('')}`;
+      ${dg.map((d, i) => `<section class="card c6">${head('Pattern', esc(d.label || '站位圖'))}<div data-pv-diagram="${i}"></div></section>`).join('')}
+      ${clipCards(m, pv.clips, 'pv-clip')}`;
   }
 
   function previewPage(m) {
@@ -765,10 +766,19 @@
         ${causes.length ? `<div class="tags">${causes.map(c => `<span class="pill">${esc(c)}</span>`).join('')}${e.tentative ? '<span class="pill warn">初判</span>' : ''}</div>` : ''}
         ${e.note ? `<p class="note">${esc(e.note)}</p>` : ''}
         ${onList ? `<p class="on">在場 ${onList.map(n => esc(pname(n))).join('、')}</p>` : ''}
-        ${hasD ? `<div data-diagram="${i}"></div>` : EDITOR ? `<a class="btn small ghost add" href="#/log/${m.id}">＋ 站位圖</a>` : ''}
+        ${e.clip && hasD ? `<div class="pb-switch" role="group"><button type="button" class="chip on" data-mode="clip">動態</button><button type="button" class="chip" data-mode="frames">站位圖</button></div>` : ''}
+        ${e.clip ? `<div data-clip="${i}"></div>` : ''}
+        ${hasD ? `<div data-diagram="${i}"${e.clip ? ' hidden' : ''}></div>` : !e.clip && EDITOR ? `<a class="btn small ghost add" href="#/log/${m.id}">＋ 站位圖</a>` : ''}
       </article>`;
     }).join('')}</div>`;
     panel.querySelectorAll('[data-diagram]').forEach(box => mountViewer(box, conceded[+box.dataset.diagram].diagram));
+    panel.querySelectorAll('[data-clip]').forEach(box => Pitch.playback(box, conceded[+box.dataset.clip].clip));
+    panel.querySelectorAll('.pb-switch').forEach(sw => sw.querySelectorAll('[data-mode]').forEach(b => b.onclick = () => {
+      const card = sw.closest('.goal');
+      sw.querySelectorAll('[data-mode]').forEach(x => x.classList.toggle('on', x === b));
+      card.querySelector('[data-clip]').hidden = b.dataset.mode !== 'clip';
+      card.querySelector('[data-diagram]').hidden = b.dataset.mode !== 'frames';
+    }));
   }
 
   function panelData(panel, m) {
@@ -782,6 +792,11 @@
     panel.innerHTML = `<div class="grid">${xi}${side ? `<div class="${xi ? 'c7' : 'c12'} stack">${op ? lineupBlock(m, op) : ''}${psHtml}</div>` : ''}</div>`;
   }
 
+  const clipCards = (m, clips, key) => (clips || []).map((c, i) => {
+    const link = c.url || (c.start && ytLink(m, { half: c.half, t: c.start }));
+    return `<section class="card c6">${head('Playback', esc(c.label || '動態'), link ? `<a class="vid" href="${esc(link)}" target="_blank" rel="noopener">${ICON.play}影片</a>` : '')}<div data-${key}="${i}"></div></section>`;
+  }).join('');
+  const mountClips = (root, clips, key) => root.querySelectorAll(`[data-${key}]`).forEach(box => Pitch.playback(box, clips[+box.getAttribute('data-' + key)]));
   const rvList = (arr, cls) => `<ul class="rv-list ${cls}">${arr.map(o => `<li><b>${esc(o.title)}</b><span>${esc(o.text)}</span></li>`).join('')}</ul>`;
 
   function panelReview(panel, m, { rv }) {
@@ -802,11 +817,13 @@
     const tr = rv.trend;
     panel.innerHTML = `<div class="rv">
       ${rv.findings && rv.findings.length ? `<section class="card c12">${head('Video analysis', '影片分析', rv.source ? esc(rv.source) : '')}${rvList(rv.findings, 'find')}</section>` : ''}
+      ${clipCards(m, rv.clips, 'rv-clip')}
       ${tr ? `<section class="card c7">${head('Defensive line', '防線高度', '最深 3 人離球門線 · m')}${trendChart(m, tr)}</section>
         <section class="card c5">${head('Shape', '隊形')}${trendTable(tr)}</section>` : ''}
       ${cards.map(c => c.replace('card c4', 'card ' + span)).join('')}
       ${obs ? `<section class="card c12">${head('Video notes', '影片筆記')}<ul class="obs">${obs}</ul></section>` : ''}
     </div>`;
+    mountClips(panel, rv.clips, 'rv-clip');
   }
 
   function psBlock(m) {

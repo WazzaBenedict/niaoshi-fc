@@ -612,3 +612,25 @@ details.more summary { font-size: .8rem; color: var(--muted); padding: 10px 0; }
 .xi.sq li > span:last-child small { display: block; font-size: .74rem; color: var(--muted); }
 .pitch-svg.crop { overflow: hidden; border-radius: 6px; }
 .chart .ax.end { text-anchor: end; }
+
+/* ---------- playback ---------- */
+.pitch-svg.live .pf-token, .pitch-svg.live .pf-ball { transition: opacity .2s; }
+.pf-trail { fill: none; stroke-width: .5; stroke-linecap: round; stroke-linejoin: round; opacity: .45; pointer-events: none; }
+.pf-trail.us { stroke: var(--tok-us); } .pf-trail.them { stroke: var(--tok-them); } .pf-trail.ball { stroke: #fff; stroke-dasharray: .4 .6; opacity: .7; }
+.pb-bar { display: flex; align-items: center; gap: 10px; max-width: 400px; margin: 10px auto 0; }
+.pb-play { flex: none; width: 40px; height: 40px; border-radius: 50%; border: 0; background: var(--gold); color: var(--gold-ink); display: grid; place-items: center; cursor: pointer; transition: transform .15s var(--ease); }
+.pb-play:active { transform: scale(.92); }
+.pb-play svg { width: 16px; height: 16px; fill: currentColor; }
+.pb-play .i-pause, .pb-play.on .i-play { display: none; } .pb-play.on .i-pause { display: inline; }
+.pb-track { position: relative; flex: 1; min-width: 0; height: 40px; display: flex; align-items: center; }
+.pb-range { -webkit-appearance: none; appearance: none; width: 100%; height: 4px; border-radius: 999px; margin: 0; cursor: pointer; background: linear-gradient(to right, var(--gold) var(--p, 0%), var(--line-2) var(--p, 0%)); }
+.pb-range::-webkit-slider-thumb { -webkit-appearance: none; width: 16px; height: 16px; border-radius: 50%; background: var(--text); border: 0; box-shadow: 0 1px 3px rgba(0,0,0,.4); }
+.pb-range::-moz-range-thumb { width: 16px; height: 16px; border-radius: 50%; background: var(--text); border: 0; }
+.pb-marks { position: absolute; left: 8px; right: 8px; top: 50%; pointer-events: none; }
+.pb-marks i { position: absolute; top: 5px; width: 4px; height: 4px; margin-left: -2px; border-radius: 50%; background: var(--loss); }
+.pb-time { flex: none; font-size: .85rem; color: var(--text-2); min-width: 3.2em; text-align: right; }
+.pb-speed { flex: none; min-width: 40px; height: 32px; border-radius: 999px; border: 1px solid var(--line-2); background: transparent; color: var(--text-2); font-size: .8rem; cursor: pointer; }
+.pb-cap { text-align: center; font-size: .85rem; font-weight: 600; color: var(--gold); min-height: 1.4em; margin-top: 2px; opacity: 0; transition: opacity .25s; }
+.pb-cap.on { opacity: 1; }
+.pb-switch { display: flex; justify-content: center; gap: 6px; margin-bottom: 4px; }
+.pb .pb-range { height: 4px; min-height: 0; padding: 0; border: 0; box-shadow: none; }
