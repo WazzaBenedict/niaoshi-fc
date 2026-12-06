@@ -540,3 +540,9 @@ details.more summary { font-size: .8rem; color: var(--muted); padding: 10px 0; }
   .clock.run .t::after { animation: none; opacity: 1; }
   .loader { animation: none; }
 }
+
+.gh-row { display: flex; gap: 8px; align-items: center; margin: 4px 0 8px; }
+.gh-row input { flex: 1; min-width: 0; }
+.pub-row.end { justify-content: flex-end; margin-top: 8px; }
+.pub-row { align-items: center; }
+.ps-row.off { opacity: .5; }

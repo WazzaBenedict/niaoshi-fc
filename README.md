@@ -14,11 +14,12 @@
 
 ## 怎麼更新資料
 
-1. 用 `https://wazzabenedict.github.io/niaoshi-fc/?edit=1` 開一次網站，這台裝置之後會顯示「記錄」分頁（隊友看不到）
-2. 在「記錄」頁記好。草稿只存在這台裝置，可在總覽按「預覽」檢查
-3. 按「複製資料」
-4. 到 GitHub 編輯 `data/matches.json`，全部取代後 Commit
-5. 約 1 分鐘後網站更新
+- 賽果、進球、影片、積分榜、名單：網站每次開啟會自動從 D LEAGUE 官網資料（github.com/dreamsportfootball/d-league）同步，不用手動更新。
+- 先發、換人、傳球與攔截、失球分析：
+  1. 用 `https://wazzabenedict.github.io/niaoshi-fc/?edit=1` 開一次網站，這台裝置之後會顯示「記錄」分頁（隊友看不到）
+  2. 在「記錄」頁記好，草稿只存在這台裝置
+  3. 第一次在「發佈」填入 GitHub 權杖（fine-grained，只開 niaoshi-fc 的 Contents 讀寫），之後按「發佈到網站」即可；沒有權杖時可用「手動發佈」
+  4. 約 1 分鐘後網站更新
 
 ## 檔案
 

@@ -7,6 +7,7 @@
   const PREVIEW_KEY = 'niaoshi-preview';
   const EDITOR_KEY = 'niaoshi-editor';
   const CLOCK_KEY = 'niaoshi-clock';
+  const TOKEN_KEY = 'niaoshi-gh-token';
   const CAUSES = ['定位球', '被反擊', '中路突破', '邊路傳中', '身後球', '遠射', '盯人漏人', '第二落點', '個人失誤', '門將失誤', '體能下降', '人數劣勢'];
   const CAUSE_ALIAS = { '反擊被打穿': '被反擊', '中路被推進': '中路突破', '盯人失位': '盯人漏人', '二點球沒搶到': '第二落點', '體能下滑': '體能下降', '換人或人數劣勢': '人數劣勢' };
   const causeName = c => CAUSE_ALIAS[c] || c;
@@ -102,7 +103,7 @@
         s.win[e.side === 'us' ? 0 : 1][winIdx(e.min)]++;
         s.halves[e.side === 'us' ? 'us' : 'them'][e.min <= halfLen(m) ? 0 : 1]++;
         if (e.side === 'us') {
-          if (e.no != null) s.scorers[e.no] = (s.scorers[e.no] || 0) + 1;
+          if (e.no != null && !e.og) s.scorers[e.no] = (s.scorers[e.no] || 0) + 1;
           if (e.assist != null && e.assist !== '') s.assists[e.assist] = (s.assists[e.assist] || 0) + 1;
           us++;
         } else {
@@ -133,12 +134,14 @@
     return s;
   }
 
+  const scorerName = e => e.og ? `${e.player || pname(e.no)}（烏龍）` : e.side === 'us' ? pname(e.no) : (e.player || '對手');
+
   // 同一人多球合併：楊傑儒 12' 13' 15'
   function groupScorers(evs, side) {
     const map = new Map();
     evs.filter(e => e.type === 'goal' && e.side === side).forEach(e => {
-      const key = side === 'us' ? 'n' + e.no : 'p' + (e.player || '對手');
-      if (!map.has(key)) map.set(key, { name: side === 'us' ? pname(e.no) : (e.player || '對手'), mins: [] });
+      const key = e.og ? 'og' + e.player : side === 'us' ? 'n' + e.no : 'p' + (e.player || '對手');
+      if (!map.has(key)) map.set(key, { name: scorerName(e), mins: [] });
       map.get(key).mins.push(e.min);
     });
     return [...map.values()];
@@ -491,7 +494,7 @@
       const vid = link ? `<a class="vid" href="${link}" target="_blank" rel="noopener" aria-label="影片">${ICON.play}</a>` : '';
       const mine = e.side === 'us' || e.type === 'sub';
       let body;
-      if (e.type === 'goal') body = `${ICON.goal}<span>${esc(e.side === 'us' ? pname(e.no) : (e.player || '對手'))}${e.assist ? `<span class="muted small"> · ${esc(pname(e.assist))}</span>` : ''}</span><span class="sc num">${fmt()}</span>`;
+      if (e.type === 'goal') body = `${ICON.goal}<span>${esc(scorerName(e))}${e.pk ? '<span class="muted small"> PK</span>' : ''}${e.assist ? `<span class="muted small"> · ${esc(pname(e.assist))}</span>` : ''}</span><span class="sc num">${fmt()}</span>`;
       else if (e.type === 'sub') body = `${ICON.sub}<span>${esc(pname(e.on))} <span class="muted small">↔ ${esc(pname(e.off))}</span></span>`;
       else if (e.type === 'card') body = `${ICON.card(e.color)}<span>${esc(e.side === 'us' ? pname(e.no) : (e.player || e.no || '對手'))}</span>`;
       else body = esc(e.note || '');
@@ -539,7 +542,7 @@
       const st = state.get(e);
       const causes = [...new Set((e.cause || []).map(causeName))];
       return `<article class="goal" style="--i:${Math.min(i, 4)}">
-        <header><span class="gm num">${e.min}'</span><div><b>${esc(e.player || '對手')}${e.no ? ` <span class="muted num">#${esc(e.no)}</span>` : ''}</b>
+        <header><span class="gm num">${e.min}'</span><div><b>${esc(scorerName(e))}${e.no && !e.og ? ` <span class="muted num">#${esc(e.no)}</span>` : ''}</b>
           <div class="gs"><span class="num">${st.pre}</span> <span class="muted">→</span> <span class="num post">${st.post}</span></div></div>
           ${link ? `<a class="vid" href="${link}" target="_blank" rel="noopener">${ICON.play}<span class="num">${esc(e.video.t)}</span></a>` : ''}</header>
         ${causes.length ? `<div class="tags">${causes.map(c => `<span class="pill">${esc(c)}</span>`).join('')}${e.tentative ? '<span class="pill warn">初判</span>' : ''}</div>` : ''}
@@ -782,12 +785,26 @@
     nav('log');
     if (!D.work) buildWork();
     const list = D.work;
-    const m = list.find(x => x.id === id) || list.find(x => x.status !== 'played') || list[0];
+    // 預設：今天的比賽，否則下一場未賽
+    const today = new Date(Date.now() + 8 * 3600e3).toISOString().slice(0, 10);
+    const m = list.find(x => x.id === id) || list.find(x => x.date === today) || list.find(x => x.status !== 'played') || list[0];
+    if (id !== m.id) try { history.replaceState(null, '', '#/log/' + m.id); lastPage = 'log/' + m.id; } catch {}
     const players = D.team.players;
     const repo = repoInfo();
     const optsPlayers = sel => `<option value="">—</option>${players.map(p => `<option value="${p.no}" ${String(sel) === String(p.no) ? 'selected' : ''}>${p.no} ${esc(p.name)}</option>`).join('')}`;
     const starters = () => (m.lineup && m.lineup.starters || []).map(String);
     const evList = () => m.events || (m.events = []);
+    // 目前在場：先發依換人、紅牌依序更新
+    const onNow = () => {
+      const on = new Set(starters());
+      sortEvents(m.events).forEach(e => {
+        if (e.type === 'sub') { on.delete(String(e.off)); if (e.on != null) on.add(String(e.on)); }
+        if (e.type === 'card' && e.color === 'red' && e.side === 'us') on.delete(String(e.no));
+      });
+      return on;
+    };
+    const optsSet = (set, inSet) => `<option value="">—</option>${players.filter(p => set.has(String(p.no)) === inSet).map(p => `<option value="${p.no}">${p.no} ${esc(p.name)}</option>`).join('')}`;
+    const optsOrdered = () => { const on = onNow(); if (!on.size) return optsPlayers(''); return `<option value="">—</option><optgroup label="在場">${optsSet(on, true).replace('<option value="">—</option>', '')}</optgroup><optgroup label="其他">${optsSet(on, false).replace('<option value="">—</option>', '')}</optgroup>`; };
     const stale = D.ds.matches[m.id] && D.ds.base[m.id] && D.ds.base[m.id] !== JSON.stringify(D.published.find(p => p.id === m.id));
 
     const v = view(`
@@ -832,12 +849,19 @@
 
       <section class="card">
         ${head('Publish', '發佈')}
-        <ol class="steps">
-          <li>複製資料</li>
-          <li>開啟&nbsp;<a href="${repo.edit}" target="_blank" rel="noopener">data/matches.json</a></li>
-          <li>全部取代 → Commit changes</li>
-        </ol>
-        <div class="pub-row"><button class="btn" id="lg-copy">複製資料</button><button class="btn ghost" id="lg-dl">下載 JSON</button><button class="btn small danger" id="lg-discard">捨棄草稿</button></div>
+        <div class="pub-row"><button class="btn" id="lg-pub" ${store.get(TOKEN_KEY) ? '' : 'hidden'}>發佈到網站</button><span class="save" id="pub-state"></span></div>
+        <details class="more gh" ${store.get(TOKEN_KEY) ? '' : 'open'}><summary>${store.get(TOKEN_KEY) ? 'GitHub 權杖 · 已設定' : 'GitHub 權杖'}</summary>
+          <div class="gh-row"><input type="password" id="gh-token" autocomplete="off" placeholder="github_pat_…" aria-label="GitHub 權杖"><button type="button" class="btn small ghost" id="gh-save">儲存</button><a class="btn small ghost" href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">建立</a></div>
+        </details>
+        <details class="more"><summary>手動發佈</summary>
+          <ol class="steps">
+            <li>複製資料</li>
+            <li>開啟&nbsp;<a href="${repo.edit}" target="_blank" rel="noopener">data/matches.json</a></li>
+            <li>全部取代 → Commit changes</li>
+          </ol>
+          <div class="pub-row"><button class="btn ghost" id="lg-copy">複製資料</button><button class="btn ghost" id="lg-dl">下載 JSON</button></div>
+        </details>
+        <div class="pub-row end"><button class="btn small danger" id="lg-discard">捨棄草稿</button></div>
       </section>`, '記錄');
 
     document.getElementById('lg-match').onchange = e => { location.hash = '#/log/' + e.target.value; };
@@ -901,10 +925,12 @@
       v.querySelectorAll('#lg-type button').forEach(b => { const on = b.dataset.t === type; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
       const cm = clockMinute(m);
       form.innerHTML = `<label class="field">分鐘<input type="number" id="f-min" min="0" max="60" inputmode="numeric" value="${cm ?? ''}" placeholder="分鐘"></label>` + {
-        us: `<label class="field">進球<select id="f-no">${optsPlayers('')}</select></label><label class="field">助攻<select id="f-ast">${optsPlayers('')}</select></label>`,
-        them: `<label class="field">對手球員<input id="f-pl" placeholder="姓名"></label><label class="field">背號<input id="f-pno" inputmode="numeric"></label>`,
-        sub: `<label class="field">上場<select id="f-on">${optsPlayers('')}</select></label><label class="field">下場<select id="f-off">${optsPlayers('')}</select></label>`,
-        card: `<label class="field">隊伍<select id="f-side"><option value="us">鳥仕</option><option value="them">對手</option></select></label><label class="field">球員<select id="f-cno">${optsPlayers('')}</select></label><label class="field">牌<select id="f-col"><option value="yellow">黃牌</option><option value="red">紅牌</option></select></label>`
+        us: `<label class="field">進球<select id="f-no">${optsOrdered()}</select></label><label class="field">助攻<select id="f-ast">${optsOrdered()}</select></label>`,
+        them: `<label class="field">背號<input id="f-pno" inputmode="numeric"></label><label class="field">對手球員<input id="f-pl" placeholder="姓名"></label>`,
+        sub: (() => { const on = onNow(); return on.size
+          ? `<label class="field">上場<select id="f-on">${optsSet(on, false)}</select></label><label class="field">下場<select id="f-off">${optsSet(on, true)}</select></label>`
+          : `<label class="field">上場<select id="f-on">${optsPlayers('')}</select></label><label class="field">下場<select id="f-off">${optsPlayers('')}</select></label>`; })(),
+        card: `<label class="field">隊伍<select id="f-side"><option value="us">鳥仕</option><option value="them">對手</option></select></label><label class="field">球員<select id="f-cno">${optsOrdered()}</select></label><label class="field">牌<select id="f-col"><option value="yellow">黃牌</option><option value="red">紅牌</option></select></label>`
       }[type] + `<button type="button" class="btn" id="f-add">＋ 新增</button>`;
       const mf = document.getElementById('f-min');
       mf.oninput = () => { mf.dataset.edited = '1'; mf.classList.remove('err'); };
@@ -920,6 +946,7 @@
         if (type === 'sub') { if (!val('f-on') || !val('f-off')) return; e = { min, type: 'sub', on: +val('f-on'), off: +val('f-off') }; if (m.lineup) delete m.lineup.subsKnown; }
         if (type === 'card') e = { min, type: 'card', side: val('f-side'), no: val('f-cno') ? +val('f-cno') : null, color: val('f-col') };
         evList().push(e);
+        if (m.status !== 'played') { m.status = 'played'; setStatusBtns(); }
         recalc(m); saveDraft(); drawForm(); renderEvents(); renderPS();
       };
     }
@@ -938,7 +965,7 @@
       evs.forEach(e => {
         const card = document.createElement('div');
         card.className = 'lg-ev ' + (e.side || '') + ' ' + e.type;
-        const title = e.type === 'goal' ? (e.side === 'us' ? `進球 · ${pLabel(e.no)}` : `失球 · ${e.player || '對手'}${e.no ? ` #${e.no}` : ''}`)
+        const title = e.type === 'goal' ? (e.og ? `${e.side === 'us' ? '進球' : '失球'} · ${scorerName(e)}` : e.side === 'us' ? `進球 · ${pLabel(e.no)}` : `失球 · ${e.player || '對手'}${e.no ? ` #${e.no}` : ''}`)
           : e.type === 'sub' ? `換人 · ${pname(e.on)} ↔ ${pname(e.off)}`
           : `${e.color === 'red' ? '紅牌' : '黃牌'} · ${e.side === 'us' ? pLabel(e.no) : '對手'}`;
         card.innerHTML = `<div class="row"><input type="number" class="ev-min num" value="${e.min}" aria-label="分鐘"><strong>${esc(title)}</strong>
@@ -1003,12 +1030,13 @@
       Object.keys(ps).forEach(n => inGame.add(n));
       const row = p => {
         const x = ps[p.no] || {};
-        return `<div class="ps-row" data-no="${p.no}"><span class="ps-name"><b>${p.no}</b>${esc(p.name)}</span>
+        return `<div class="ps-row${now.size && !now.has(String(p.no)) ? ' off' : ''}" data-no="${p.no}"><span class="ps-name"><b>${p.no}</b>${esc(p.name)}</span>
           <button type="button" class="ps-btn ok" data-k="ok">成功<b>${x.ok || 0}</b></button>
           <button type="button" class="ps-btn bad" data-k="bad">失誤<b>${x.bad || 0}</b></button>
           <button type="button" class="ps-btn int" data-k="int">攔截<b>${x.int || 0}</b></button></div>`;
       };
-      const main = players.filter(p => inGame.has(String(p.no)));
+      const now = onNow();
+      const main = players.filter(p => inGame.has(String(p.no))).sort((a, b) => (now.has(String(b.no)) - now.has(String(a.no))) || a.no - b.no);
       const rest = players.filter(p => !inGame.has(String(p.no)));
       box.innerHTML = `${main.map(row).join('')}
         ${rest.length ? `<details class="more" ${main.length ? '' : 'open'}><summary>${main.length ? `其他球員 ${rest.length}` : '全部球員'}</summary>${rest.map(row).join('')}</details>` : ''}`;
@@ -1043,6 +1071,27 @@
       a.href = URL.createObjectURL(new Blob([exportJSON()], { type: 'application/json' }));
       a.download = 'matches.json'; a.click();
     };
+    const pubState = document.getElementById('pub-state');
+    document.getElementById('gh-save').onclick = () => {
+      const t = document.getElementById('gh-token').value.trim();
+      if (t) store.set(TOKEN_KEY, t); else store.del(TOKEN_KEY);
+      route();
+    };
+    document.getElementById('lg-pub').onclick = async ev => {
+      const b = ev.currentTarget;
+      if (!Object.keys(D.ds.matches).length) { pubState.textContent = '沒有變更'; pubState.className = 'save'; return; }
+      b.disabled = true; pubState.textContent = '發佈中…'; pubState.className = 'save';
+      try {
+        const txt = exportJSON();
+        await ghPut(store.get(TOKEN_KEY), txt, `記錄更新：R${m.round} ${short(m.opponent)}`);
+        D.published = JSON.parse(txt);
+        D.ds = { base: {}, matches: {} };
+        saveDraft();
+        pubState.textContent = '已發佈 ' + hm() + ' · 約 1 分鐘後上線'; pubState.className = 'save ok';
+      } catch (err) {
+        pubState.textContent = err.message || '發佈失敗'; pubState.className = 'save err';
+      } finally { b.disabled = false; }
+    };
     document.getElementById('lg-discard').onclick = () => {
       if (!confirm('捨棄本機草稿？')) return;
       store.del(DRAFT_KEY); D.ds = { base: {}, matches: {} }; D.draft = null; D.work = null; store.sset(PREVIEW_KEY, '0');
@@ -1066,7 +1115,28 @@
       const seg = location.pathname.split('/').filter(Boolean)[0];
       if (seg) repo = seg;
     }
-    return { edit: `https://github.com/${owner}/${repo}/edit/main/data/matches.json` };
+    return { owner, repo, edit: `https://github.com/${owner}/${repo}/edit/main/data/matches.json` };
+  }
+
+  // 直接寫入 GitHub（需要只開放這個 repo「Contents 讀寫」的權杖）
+  async function ghPut(token, text, message) {
+    const { owner, repo } = repoInfo();
+    const url = `https://api.github.com/repos/${owner}/${repo}/contents/data/matches.json`;
+    const hdr = { Authorization: 'Bearer ' + token, Accept: 'application/vnd.github+json' };
+    const bytes = new TextEncoder().encode(text);
+    let bin = '';
+    for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+    const content = btoa(bin);
+    const why = st => st === 401 ? '權杖無效或已過期' : st === 403 || st === 404 ? '權杖沒有這個 repo 的寫入權限' : `發佈失敗（${st}）`;
+    for (let tries = 0; tries < 2; tries++) {
+      const cur = await fetch(url + '?ref=main', { headers: hdr, cache: 'no-store' });
+      if (!cur.ok) throw new Error(why(cur.status));
+      const { sha } = await cur.json();
+      const r = await fetch(url, { method: 'PUT', headers: { ...hdr, 'Content-Type': 'application/json' }, body: JSON.stringify({ message, content, sha, branch: 'main' }) });
+      if (r.ok) return;
+      if (r.status !== 409) throw new Error(why(r.status));
+    }
+    throw new Error('發佈失敗，請重試');
   }
 
   // ---------- 路由 ----------
@@ -1096,8 +1166,11 @@
   async function boot() {
     document.body.classList.toggle('editor', EDITOR);
     try {
+      const off = window.Official ? Official.fetchAll(4000).catch(err => { console.warn('official', err); return null; }) : Promise.resolve(null);
       const [team, ms, boards] = await Promise.all(['data/team.json', 'data/matches.json', 'data/boards.json'].map(u => fetch(u, { cache: 'no-cache' }).then(r => { if (!r.ok) throw new Error(u); return r.json(); })));
       D.team = team; D.published = ms; D.boards = boards;
+      const o = await off;
+      if (o) try { D.official = Official.apply(D, o); } catch (err) { console.warn('official apply', err); }
       loadDraft();
       window.addEventListener('hashchange', route);
       window.addEventListener('pagehide', () => { if (D.work) saveDraft(); });
