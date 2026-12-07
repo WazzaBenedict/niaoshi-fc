@@ -103,7 +103,7 @@
     const foot = (tid, time) => {
       const t = byId[tid];
       if (!t) return null;
-      const q = posAt(t, time), dir = (t.side === 'them') === (subject !== 'them') ? 1 : -1;
+      const q = posAt(t, time), dir = t.side === 'them' ? 1 : -1;
       return [q[0] + 1.2, q[1] + dir * 1.6];
     };
     function ballAt(time) {
@@ -418,7 +418,7 @@
           S.push(...after.filter(sg => sg.t0 >= end));
         } else if (kind === 'shot') {
           cut(now);
-          S.push({ t0: now, t1: Math.min(dur, Math.round((now + 0.4) * 10) / 10), type: 'shot', from: pid, to: [50, subject === 'them' ? 98.5 : 98.5] });
+          S.push({ t0: now, t1: Math.min(dur, Math.round((now + 0.4) * 10) / 10), type: 'shot', from: pid, to: [50, byId[pid] && byId[pid].side === 'us' ? 1.5 : 98.5] });
         }
         clip.ball.segments = S.sort((a, b) => a.t0 - b.t0);
       }
