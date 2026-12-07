@@ -81,13 +81,13 @@
 
     const toks = tracks.map(t => {
       const side = t.side === 'them' ? 'them' : 'us';
-      const g = el('g', { class: `tx-tok ${side}${t.gk ? ' gk' : ''}`, 'data-id': t.id }, L.tokens);
+      const g = el('g', { class: `tx-tok ${side}${t.gk ? ' gk' : ''}${t.noEst ? ' no-est' : ''}`, 'data-id': t.id }, L.tokens);
       el('circle', { r: R + 0.9, class: 'tx-ring' }, g);
       el('circle', { r: R, class: 'tx-body' }, g);
       const tx = el('text', { class: 'tx-num', y: 0.1 }, g);
       tx.textContent = t.no != null && t.no !== '' ? t.no : (t.gk ? 'GK' : '');
       const title = el('title', {}, g);
-      title.textContent = (side === 'us' ? (clip.teams && clip.teams.us) || '鳥仕' : (clip.teams && clip.teams.them) || '對手') + (t.no ? ' #' + t.no : '');
+      title.textContent = (side === 'us' ? (clip.teams && clip.teams.us) || '鳥仕' : (clip.teams && clip.teams.them) || '對手') + (t.no ? ' #' + t.no : '') + (t.noEst ? '（推測）' : '');
       return { t, g, trail: el('path', { class: `tx-trail ${side}` }, L.trails) };
     });
     const ballG = el('g', { class: 'tx-ball' }, L.ball);
@@ -373,6 +373,7 @@
         ${st ? `<div class="tx-ed-row sel"><b>${escH(nm(st))}</b>
           <label class="field inline">背號<input data-p="no" value="${escH(st.no || '')}" list="${id}-ros" inputmode="numeric" size="4"></label>
           <label class="chip-chk toggle"><input type="checkbox" data-p="gk" ${st.gk ? 'checked' : ''}>門將</label>
+          <label class="chip-chk toggle"><input type="checkbox" data-p="noest" ${st.noEst ? 'checked' : ''}>推測</label>
           <label class="field inline">從此刻起與<select data-p="swap"><option value="">—</option>${tracks.filter(t => t.side === st.side && t !== st).map(t => `<option value="${t.id}">${escH(nm(t))}</option>`).join('')}</select>交換</label></div>
           <div class="tx-ed-row"><span class="muted small">球</span>
             <button type="button" class="btn small ghost" data-ball="carry">此刻起持球</button>
@@ -430,8 +431,9 @@
       if (st) {
         const no = box.querySelector('[data-p=no]');
         no.onfocus = () => snapshot();
-        no.onchange = () => { st.no = no.value.trim(); commit(); };
+        no.onchange = () => { st.no = no.value.trim(); delete st.noEst; commit(); };
         box.querySelector('[data-p=gk]').onchange = ev => { snapshot(); st.gk = ev.target.checked; commit(); };
+        box.querySelector('[data-p=noest]').onchange = ev => { snapshot(); if (ev.target.checked) st.noEst = true; else delete st.noEst; commit(); };
         box.querySelector('[data-p=swap]').onchange = ev => {
           const o = byId[ev.target.value]; if (!o) return;
           snapshot();
@@ -581,7 +583,7 @@
     function legend() {
       const tm = clip.teams || {};
       const usN = tm.us || '鳥仕', thN = tm.them || '對手';
-      return `<span><i class="tk ${subject ? 'nu' : 'us'}"></i>${escH(usN)}</span><span><i class="tk them"></i>${escH(thN)}</span>${tracks.some(t => t.vis && t.vis.includes(0)) ? '<span><i class="tk ghost"></i>畫面外</span>' : ''}`;
+      return `<span><i class="tk ${subject ? 'nu' : 'us'}"></i>${escH(usN)}</span><span><i class="tk them"></i>${escH(thN)}</span>${tracks.some(t => t.vis && t.vis.includes(0)) ? '<span><i class="tk ghost"></i>畫面外</span>' : ''}${tracks.some(t => t.noEst) ? '<span><i class="tk noest">7</i>背號推測</span>' : ''}`;
     }
     const showFix = t => { const i = keys.findIndex(k => Math.abs(k.t - t) < 1e-6); if (i < 0) return; goKey(i); if (hasFix(keys[i])) setFix(true); };
     return { play, pause, goKey, showFix, duration: dur };

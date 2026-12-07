@@ -795,3 +795,5 @@ details.more summary { font-size: .8rem; color: var(--muted); padding: 10px 0; }
 .heat-ch .chip .num { font-weight: 700; }
 .heat-wrap { max-width: 380px; margin: 0 auto; }
 .heat-g rect { transition: fill-opacity .35s var(--ease), fill .35s; }
+.tx-tok.no-est .tx-num { font-style: italic; fill-opacity: .6; }
+.tk.noest { background: transparent; border: 1px solid var(--muted); font: italic 700 .6rem var(--num); color: var(--muted); display: inline-grid; place-items: center; }
