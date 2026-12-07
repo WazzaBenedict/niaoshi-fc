@@ -786,3 +786,5 @@ details.more summary { font-size: .8rem; color: var(--muted); padding: 10px 0; }
 .lg-pane > * + * { margin-top: 16px; }
 .lg-pane[hidden] { display: none; }
 .ev-min-s { font-size: 1.05rem; font-weight: 700; min-width: 2.4em; color: var(--text-2); }
+.ed-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.ed-row .save { flex: 1; }

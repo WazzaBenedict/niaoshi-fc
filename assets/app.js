@@ -798,6 +798,7 @@
         ${onList ? `<p class="on">在場 ${onList.map(n => esc(pname(n))).join('、')}</p>` : ''}
         ${e.clip && hasD ? `<div class="pb-switch" role="group"><button type="button" class="chip on" data-mode="clip">動態</button><button type="button" class="chip" data-mode="frames">站位圖</button></div>` : ''}
         ${e.clip ? `<div data-clip="${i}"></div>` : ''}
+        ${EDITOR && e.clip && e.clip.v === 2 ? `<div class="ed-row"><button type="button" class="btn small ghost" data-edclip="${i}">✎ 編輯站位</button><span class="save" data-edstate="${i}"></span><a class="btn small" href="#/log/${m.id}" data-edpub="${i}" hidden>發佈</a></div>` : ''}
         ${fixes.length ? `<div class="fixes"><span class="kicker">正確站位</span><ol>${fixes.map(k => `<li><button type="button" data-goal="${i}" data-fixt="${k.t}"><b>${esc(k.title || '')}</b><span>${esc(k.fix.text || '')}</span></button></li>`).join('')}</ol></div>` : ''}
         ${hasD ? `<div data-diagram="${i}"${e.clip ? ' hidden' : ''}></div>` : !e.clip && EDITOR ? `<a class="btn small ghost add" href="#/log/${m.id}">＋ 站位圖</a>` : ''}
       </article>`;
@@ -806,6 +807,25 @@
     const players = {};
     panel.querySelectorAll('[data-diagram]').forEach(box => mountViewer(box, conceded[+box.dataset.diagram].diagram));
     panel.querySelectorAll('[data-clip]').forEach(box => { players[box.dataset.clip] = mountClip(box, conceded[+box.dataset.clip].clip); });
+    // 編輯模式：直接在失球卡上改站位，存進草稿
+    panel.querySelectorAll('[data-edclip]').forEach(b => b.onclick = () => {
+      const i = b.dataset.edclip, e = conceded[+i];
+      const box = panel.querySelector(`[data-clip="${i}"]`);
+      if (b.dataset.on) { if (store.get(DRAFT_KEY)) store.sset(PREVIEW_KEY, '1'); route(); return; }
+      if (!D.work) buildWork();
+      const wm = D.work.find(x => x.id === m.id);
+      const we = wm && (wm.events || []).find(x => x.type === 'goal' && x.side === 'them' && x.min === e.min && x.clip);
+      if (!we) return;
+      const ks = we.clip.keys || [];
+      const k0 = ks.find(k => k.fix) || ks[0];
+      b.dataset.on = '1'; b.textContent = '完成';
+      const st = panel.querySelector(`[data-edstate="${i}"]`), pub = panel.querySelector(`[data-edpub="${i}"]`);
+      pub.onclick = () => store.sset('niaoshi-log-step', 'pub');
+      const card = b.closest('.goal'), fx = card.querySelector('.fixes');
+      if (fx) fx.hidden = true;
+      Tactic.tactical(box, we.clip, { edit: true, roster: D.team.players, state: { tool: k0 ? 'fix' : 'move', time: k0 ? k0.t : 0 },
+        onChange: () => { const ok = saveDraft(); st.textContent = ok ? '已存草稿 ' + hm() : '未儲存'; st.className = 'save ' + (ok ? 'ok' : 'err'); pub.hidden = false; } });
+    });
     panel.querySelectorAll('[data-fixt]').forEach(b => b.onclick = () => {
       const pl = players[b.dataset.goal];
       if (!pl || !pl.showFix) return;

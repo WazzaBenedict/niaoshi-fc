@@ -367,8 +367,8 @@
           ${tool === 'zone' || tool === 'label' ? `<label class="field inline grow">文字<input data-f="txt" value="${escH(ST.txt || '')}" placeholder="${tool === 'zone' ? '例：空檔' : '例：9.3 m'}"></label>` : ''}
         </div>
         ${K ? `<div class="tx-ed-row"><label class="field grow">標題<input data-k="title" value="${escH(K.title || '')}"></label></div>
-          <div class="tx-ed-row"><label class="field grow">說明<input data-k="caption" value="${escH(K.caption || '')}"></label></div>
-          ${tool === 'fix' ? `<div class="tx-ed-row"><label class="field grow">正確站位說明<input data-fx="text" value="${escH((K.fix && K.fix.text) || '')}" placeholder="例：#42 跟住後插上的人"></label></div>` : ''}
+          <div class="tx-ed-row"><label class="field grow">說明<textarea data-k="caption" rows="2">${escH(K.caption || '')}</textarea></label></div>
+          ${tool === 'fix' ? `<div class="tx-ed-row"><label class="field grow">正確站位說明<textarea data-fx="text" rows="2" placeholder="例：#42 跟住後插上的人">${escH((K.fix && K.fix.text) || '')}</textarea></label></div>` : ''}
           <div class="tx-ed-list">${annList(K)}</div>` : ''}
         ${st ? `<div class="tx-ed-row sel"><b>${escH(nm(st))}</b>
           <label class="field inline">背號<input data-p="no" value="${escH(st.no || '')}" list="${id}-ros" inputmode="numeric" size="4"></label>
