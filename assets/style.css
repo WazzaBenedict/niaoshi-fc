@@ -797,3 +797,12 @@ details.more summary { font-size: .8rem; color: var(--muted); padding: 10px 0; }
 .heat-g rect { transition: fill-opacity .35s var(--ease), fill .35s; }
 .tx-tok.no-est .tx-num { font-style: italic; fill-opacity: .6; }
 .tk.noest { background: transparent; border: 1px solid var(--muted); font: italic 700 .6rem var(--num); color: var(--muted); display: inline-grid; place-items: center; }
+
+/* 球員數據：資料限制、熱區切換 */
+.cv-d { margin-top: 12px; border-top: 1px solid var(--line); padding-top: 10px; }
+.cv-d > summary { font-size: .8rem; color: var(--muted); list-style: none; display: inline-flex; align-items: center; gap: 6px; min-height: 32px; }
+.cv-d > summary::-webkit-details-marker { display: none; }
+.cv-d > summary::before { content: ''; width: 6px; height: 6px; border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor; transform: rotate(-45deg); transition: transform .2s; }
+.cv-d[open] > summary::before { transform: rotate(45deg); }
+.cv-d .cv { margin-top: 6px; }
+.heat-mode { margin-bottom: 10px; }

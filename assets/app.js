@@ -906,18 +906,22 @@
     const nos = [...new Set([...Object.keys(ps), ...Object.keys(tk)])];
     if (!nos.length) return '';
     const hasT = Object.keys(tk).length > 0, hasP = Object.keys(ps).length > 0;
-    const rows = nos.map(n => { const v = ps[n] || {}, t = tk[n] || {}; return { n, ok: v.ok || 0, bad: v.bad || 0, int: v.int || 0, dist: (t.dist || 0) + (t.est || 0), est: t.est || 0 }; })
+    const rows = nos.map(n => { const v = ps[n] || {}, t = tk[n] || {}, dist = (t.dist || 0) + (t.est || 0); return { n, ok: v.ok || 0, bad: v.bad || 0, int: v.int || 0, dist, est: t.est || 0, on: t.on || 0, gk: !!t.gk, mpm: t.on && dist ? Math.round(dist / (t.on / 60)) : 0 }; })
       .sort((a, b) => hasT ? b.dist - a.dist || a.n - b.n : (b.ok + b.bad) - (a.ok + a.bad) || b.int - a.int);
     const tot = rows.reduce((t, r) => ({ ok: t.ok + r.ok, bad: t.bad + r.bad, int: t.int + r.int, dist: t.dist + r.dist }), { ok: 0, bad: 0, int: 0, dist: 0 });
     const pct = (ok, bad) => ok + bad ? Math.round(ok / (ok + bad) * 100) + '%' : '–';
     const km = r => r.dist ? (r.dist / 1000).toFixed(2) : '<span class="muted">–</span>';
     const anyEst = rows.some(r => r.est);
     const estTd = r => anyEst ? `<td class="n muted">${r.est && r.dist ? Math.round(r.est / r.dist * 100) + '%' : '–'}</td>` : '';
+    const anyOn = hasT && rows.some(r => r.on);
+    const onTd = r => anyOn ? `<td class="n">${r.on ? Math.round(r.on / 60) + "'" : '<span class="muted">–</span>'}</td>` : '';
+    const mpmTd = r => anyOn ? `<td class="n">${r.mpm || '<span class="muted">–</span>'}</td>` : '';
+    const cv = hasT && m.tracking.caveats && m.tracking.caveats.length ? `<details class="cv-d"><summary>資料限制</summary><ul class="cv">${m.tracking.caveats.map(c => `<li>${esc(c)}</li>`).join('')}</ul></details>` : '';
     return `<section class="card">${head('Player data', hasT ? '球員數據' : '傳球與截球', hasT && m.tracking.source ? esc(m.tracking.source) : '')}
-      <div class="scroll"><table class="t pstat"><thead><tr><th>球員</th>${hasT ? `<th class="n">跑動 km</th>${anyEst ? '<th class="n">推測</th>' : ''}` : ''}${hasP ? '<th class="n">傳球</th><th class="n">成功率</th><th class="n">截球</th>' : ''}</tr></thead><tbody>
-      ${rows.map(r => `<tr><td><span class="num shirt-s">${esc(r.n)}</span>${esc(pname(r.n))}</td>${hasT ? `<td class="n">${km(r)}</td>${estTd(r)}` : ''}${hasP ? `<td class="n">${r.ok + r.bad || '<span class="muted">–</span>'}</td><td class="n">${pct(r.ok, r.bad)}</td><td class="n">${r.int || '<span class="muted">–</span>'}</td>` : ''}</tr>`).join('')}
-      <tr class="total"><td>全隊</td>${hasT ? `<td class="n">${(tot.dist / 1000).toFixed(1)}</td>${anyEst ? '<td></td>' : ''}` : ''}${hasP ? `<td class="n">${tot.ok + tot.bad}</td><td class="n">${pct(tot.ok, tot.bad)}</td><td class="n">${tot.int}</td>` : ''}</tr>
-      </tbody></table></div></section>`;
+      <div class="scroll"><table class="t pstat"><thead><tr><th>球員</th>${anyOn ? '<th class="n">上場</th>' : ''}${hasT ? `<th class="n">跑動 km</th>${anyOn ? '<th class="n">m/分</th>' : ''}${anyEst ? '<th class="n">推測</th>' : ''}` : ''}${hasP ? '<th class="n">傳球</th><th class="n">成功率</th><th class="n">截球</th>' : ''}</tr></thead><tbody>
+      ${rows.map(r => `<tr><td><span class="num shirt-s">${esc(r.n)}</span>${esc(pname(r.n))}${r.gk ? ' <span class="pill">GK</span>' : ''}</td>${onTd(r)}${hasT ? `<td class="n">${km(r)}</td>${mpmTd(r)}${estTd(r)}` : ''}${hasP ? `<td class="n">${r.ok + r.bad || '<span class="muted">–</span>'}</td><td class="n">${pct(r.ok, r.bad)}</td><td class="n">${r.int || '<span class="muted">–</span>'}</td>` : ''}</tr>`).join('')}
+      <tr class="total"><td>全隊</td>${anyOn ? '<td></td>' : ''}${hasT ? `<td class="n">${(tot.dist / 1000).toFixed(1)}</td>${anyOn ? '<td></td>' : ''}${anyEst ? '<td class="n muted">' + (tot.dist ? Math.round(rows.reduce((a, r) => a + r.est, 0) / tot.dist * 100) + '%' : '–') + '</td>' : ''}` : ''}${hasP ? `<td class="n">${tot.ok + tot.bad}</td><td class="n">${pct(tot.ok, tot.bad)}</td><td class="n">${tot.int}</td>` : ''}</tr>
+      </tbody></table></div>${cv}</section>`;
   }
 
   // 站位熱區
@@ -931,7 +935,9 @@
   function mountHeat(box, m) {
     const tk = m.tracking, [gc, gr] = tk.grid || [10, 15];
     const list = Object.entries(tk.players).filter(([, v]) => v.heat && v.heat.length === gc * gr).sort((a, b) => a[0] - b[0]);
-    box.innerHTML = `<div class="frames heat-ch" role="group" aria-label="球員">${list.map(([n], i) => `<button type="button" class="chip${i ? '' : ' on'}" aria-pressed="${!i}" data-no="${esc(n)}"><span class="num">${esc(n)}</span>${esc(pname(n))}</button>`).join('')}</div>
+    const hasM = list.some(([, v]) => v.heatM && v.heatM.length === gc * gr);
+    let mode = 'all', cur = list.length ? list[0][0] : null;
+    box.innerHTML = `${hasM ? '<div class="seg heat-mode" role="group" aria-label="資料"><button type="button" class="on" aria-pressed="true" data-hm="all">含推測</button><button type="button" aria-pressed="false" data-hm="m">只看實測</button></div>' : ''}<div class="frames heat-ch" role="group" aria-label="球員">${list.map(([n], i) => `<button type="button" class="chip${i ? '' : ' on'}" aria-pressed="${!i}" data-no="${esc(n)}"><span class="num">${esc(n)}</span>${esc(pname(n))}</button>`).join('')}</div>
       <div class="pitch-wrap heat-wrap"></div>`;
     const { svg } = Pitch.render(box.querySelector('.pitch-wrap'), { us: [], them: [] }, { label: '站位熱區' });
     const NS = svg.namespaceURI, W = 68, H = 100, id = 'ht' + svg.dataset.pid;
@@ -947,7 +953,7 @@
     const cells = [];
     for (let r = 0; r < gr; r++) for (let c = 0; c < gc; c++) cells.push(mk('rect', { x: c * cw, y: r * ch, width: cw + 0.05, height: ch + 0.05, 'fill-opacity': 0 }, g));
     const draw = no => {
-      const h = tk.players[no].heat, mx = Math.max(1, ...h);
+      const v = tk.players[no], h = (mode === 'm' && v.heatM) || v.heat, mx = Math.max(1, ...h);
       cells.forEach((el, i) => {
         const a = h[i] / mx;
         el.setAttribute('fill', `hsl(${Math.round(44 - 34 * a)} 100% ${Math.round(60 - 8 * a)}%)`);
@@ -956,9 +962,14 @@
     };
     box.querySelectorAll('[data-no]').forEach(b => b.onclick = () => {
       box.querySelectorAll('[data-no]').forEach(x => { const on = x === b; x.classList.toggle('on', on); x.setAttribute('aria-pressed', on); });
-      draw(b.dataset.no);
+      draw(cur = b.dataset.no);
     });
-    if (list.length) draw(list[0][0]);
+    box.querySelectorAll('[data-hm]').forEach(b => b.onclick = () => {
+      box.querySelectorAll('[data-hm]').forEach(x => { const on = x === b; x.classList.toggle('on', on); x.setAttribute('aria-pressed', on); });
+      mode = b.dataset.hm;
+      if (cur) draw(cur);
+    });
+    if (cur) draw(cur);
   }
 
   function lineupBlock(m, op) {
