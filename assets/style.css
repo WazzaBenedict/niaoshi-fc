@@ -788,3 +788,10 @@ details.more summary { font-size: .8rem; color: var(--muted); padding: 10px 0; }
 .ev-min-s { font-size: 1.05rem; font-weight: 700; min-width: 2.4em; color: var(--text-2); }
 .ed-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .ed-row .save { flex: 1; }
+
+/* ---------- 球員數據、熱區 ---------- */
+.heat-ch { justify-content: flex-start; margin-bottom: 10px; }
+.heat-ch .chip { gap: 6px; }
+.heat-ch .chip .num { font-weight: 700; }
+.heat-wrap { max-width: 380px; margin: 0 auto; }
+.heat-g rect { transition: fill-opacity .35s var(--ease), fill .35s; }

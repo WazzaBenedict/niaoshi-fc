@@ -94,7 +94,7 @@
 
   function seasonStats(list) {
     const played = list.filter(m => m.status === 'played');
-    const s = { played, w: 0, d: 0, l: 0, gf: 0, ga: 0, win: [[0, 0, 0, 0], [0, 0, 0, 0]], halves: { us: [0, 0], them: [0, 0] }, scorers: {}, assists: {}, causes: {}, causesTentative: {}, tagged: 0, concededState: { lead: 0, draw: 0, trail: 0 }, players: {}, starts: {}, lineupMatches: 0, ps: {}, psMatches: 0 };
+    const s = { played, w: 0, d: 0, l: 0, gf: 0, ga: 0, win: [[0, 0, 0, 0], [0, 0, 0, 0]], halves: { us: [0, 0], them: [0, 0] }, scorers: {}, assists: {}, causes: {}, causesTentative: {}, tagged: 0, concededState: { lead: 0, draw: 0, trail: 0 }, players: {}, starts: {}, lineupMatches: 0, ps: {}, psMatches: 0, trk: {}, trkMatches: 0 };
     played.forEach(m => {
       const sc = scoreOf(m);
       s.gf += sc.us; s.ga += sc.them;
@@ -122,6 +122,13 @@
         Object.entries(m.playerStats).forEach(([n, v]) => {
           const t = s.ps[n] = s.ps[n] || { ok: 0, bad: 0, int: 0, games: 0 };
           t.ok += v.ok || 0; t.bad += v.bad || 0; t.int += v.int || 0; t.games++;
+        });
+      }
+      if (m.tracking && m.tracking.players && Object.keys(m.tracking.players).length) {
+        s.trkMatches++;
+        Object.entries(m.tracking.players).forEach(([n, v]) => {
+          const t = s.trk[n] = s.trk[n] || { dist: 0, games: 0 };
+          t.dist += (v.dist || 0) + (v.est || 0); t.games++;
         });
       }
       const op = onPitch(m);
@@ -408,7 +415,8 @@
     const rv = m.review || {};
     const hasReview = ['observations', 'good', 'improve', 'plan', 'findings', 'clips'].some(k => rv[k] && rv[k].length) || !!rv.trend;
     const ps = !!(m.playerStats && Object.keys(m.playerStats).length);
-    const hasData = ps || !!onPitch(m);
+    const trk = !!(m.tracking && m.tracking.players && Object.keys(m.tracking.players).length);
+    const hasData = ps || trk || !!onPitch(m);
     const hasLineup = !!(m.lineup && m.lineup.starters && m.lineup.starters.length);
     const pvw = played ? null : previewParts(m);
     const tabs = played ? [['sum', '概要']] : pvw.tabs;
@@ -844,13 +852,14 @@
 
   function panelData(panel, m) {
     const op = onPitch(m);
-    const psHtml = psBlock(m);
+    const psHtml = psBlock(m) + heatBlock(m);
     const side = op || psHtml;
     const xi = m.lineup && m.lineup.starters && m.lineup.starters.length
-      ? `<section class="card ${side ? 'c5' : 'c12'}">${head('Lineup', '先發', `${m.lineup.starters.length} 人`)}
+      ? `<section class="card ${side ? 'c5 self-start' : 'c12'}">${head('Lineup', '先發', `${m.lineup.starters.length} 人`)}
           <ul class="xi">${[...m.lineup.starters].sort((a, b) => a - b).map(n => `<li><span class="shirt">${esc(n)}</span>${esc(pname(n))}</li>`).join('')}</ul></section>`
       : '';
     panel.innerHTML = `<div class="grid">${xi}${side ? `<div class="${xi ? 'c7' : 'c12'} stack">${op ? lineupBlock(m, op) : ''}${psHtml}</div>` : ''}</div>`;
+    panel.querySelectorAll('[data-heat]').forEach(box => mountHeat(box, m));
   }
 
   const clipCards = (m, clips, key) => (clips || []).map((c, i) => {
@@ -891,18 +900,65 @@
     if (gc) gc.mount(panel);
   }
 
+  // 球員數據：跑動（影片追蹤）＋傳球、截球
   function psBlock(m) {
-    const ps = m.playerStats;
-    if (!ps || !Object.keys(ps).length) return '';
-    const rows = Object.entries(ps).map(([n, v]) => ({ n, ok: v.ok || 0, bad: v.bad || 0, int: v.int || 0 }))
-      .sort((a, b) => (b.ok + b.bad) - (a.ok + a.bad) || b.int - a.int);
-    const tot = rows.reduce((t, r) => ({ ok: t.ok + r.ok, bad: t.bad + r.bad, int: t.int + r.int }), { ok: 0, bad: 0, int: 0 });
+    const ps = m.playerStats || {}, tk = (m.tracking && m.tracking.players) || {};
+    const nos = [...new Set([...Object.keys(ps), ...Object.keys(tk)])];
+    if (!nos.length) return '';
+    const hasT = Object.keys(tk).length > 0, hasP = Object.keys(ps).length > 0;
+    const rows = nos.map(n => { const v = ps[n] || {}, t = tk[n] || {}; return { n, ok: v.ok || 0, bad: v.bad || 0, int: v.int || 0, dist: (t.dist || 0) + (t.est || 0), est: t.est || 0 }; })
+      .sort((a, b) => hasT ? b.dist - a.dist || a.n - b.n : (b.ok + b.bad) - (a.ok + a.bad) || b.int - a.int);
+    const tot = rows.reduce((t, r) => ({ ok: t.ok + r.ok, bad: t.bad + r.bad, int: t.int + r.int, dist: t.dist + r.dist }), { ok: 0, bad: 0, int: 0, dist: 0 });
     const pct = (ok, bad) => ok + bad ? Math.round(ok / (ok + bad) * 100) + '%' : '–';
-    return `<section class="card">${head('Passing', '傳球與攔截')}
-      <div class="scroll"><table class="t"><thead><tr><th>球員</th><th class="n">傳球</th><th class="n">成功</th><th class="n">成功率</th><th class="n">攔截</th></tr></thead><tbody>
-      ${rows.map(r => `<tr><td><span class="num shirt-s">${esc(r.n)}</span>${esc(pname(r.n))}</td><td class="n">${r.ok + r.bad}</td><td class="n">${r.ok}</td><td class="n">${pct(r.ok, r.bad)}</td><td class="n">${r.int}</td></tr>`).join('')}
-      <tr class="total"><td>全隊</td><td class="n">${tot.ok + tot.bad}</td><td class="n">${tot.ok}</td><td class="n">${pct(tot.ok, tot.bad)}</td><td class="n">${tot.int}</td></tr>
+    const km = r => r.dist ? (r.dist / 1000).toFixed(2) : '<span class="muted">–</span>';
+    const anyEst = rows.some(r => r.est);
+    const estTd = r => anyEst ? `<td class="n muted">${r.est && r.dist ? Math.round(r.est / r.dist * 100) + '%' : '–'}</td>` : '';
+    return `<section class="card">${head('Player data', hasT ? '球員數據' : '傳球與截球', hasT && m.tracking.source ? esc(m.tracking.source) : '')}
+      <div class="scroll"><table class="t pstat"><thead><tr><th>球員</th>${hasT ? `<th class="n">跑動 km</th>${anyEst ? '<th class="n">推測</th>' : ''}` : ''}${hasP ? '<th class="n">傳球</th><th class="n">成功率</th><th class="n">截球</th>' : ''}</tr></thead><tbody>
+      ${rows.map(r => `<tr><td><span class="num shirt-s">${esc(r.n)}</span>${esc(pname(r.n))}</td>${hasT ? `<td class="n">${km(r)}</td>${estTd(r)}` : ''}${hasP ? `<td class="n">${r.ok + r.bad || '<span class="muted">–</span>'}</td><td class="n">${pct(r.ok, r.bad)}</td><td class="n">${r.int || '<span class="muted">–</span>'}</td>` : ''}</tr>`).join('')}
+      <tr class="total"><td>全隊</td>${hasT ? `<td class="n">${(tot.dist / 1000).toFixed(1)}</td>${anyEst ? '<td></td>' : ''}` : ''}${hasP ? `<td class="n">${tot.ok + tot.bad}</td><td class="n">${pct(tot.ok, tot.bad)}</td><td class="n">${tot.int}</td>` : ''}</tr>
       </tbody></table></div></section>`;
+  }
+
+  // 站位熱區
+  function heatBlock(m) {
+    const tk = m.tracking;
+    if (!tk || !tk.players) return '';
+    const [gc, gr] = tk.grid || [10, 15];
+    if (!Object.values(tk.players).some(v => v.heat && v.heat.length === gc * gr)) return '';
+    return `<section class="card">${head('Heatmap', '站位熱區')}<div data-heat></div></section>`;
+  }
+  function mountHeat(box, m) {
+    const tk = m.tracking, [gc, gr] = tk.grid || [10, 15];
+    const list = Object.entries(tk.players).filter(([, v]) => v.heat && v.heat.length === gc * gr).sort((a, b) => a[0] - b[0]);
+    box.innerHTML = `<div class="frames heat-ch" role="group" aria-label="球員">${list.map(([n], i) => `<button type="button" class="chip${i ? '' : ' on'}" aria-pressed="${!i}" data-no="${esc(n)}"><span class="num">${esc(n)}</span>${esc(pname(n))}</button>`).join('')}</div>
+      <div class="pitch-wrap heat-wrap"></div>`;
+    const { svg } = Pitch.render(box.querySelector('.pitch-wrap'), { us: [], them: [] }, { label: '站位熱區' });
+    const NS = svg.namespaceURI, W = 68, H = 100, id = 'ht' + svg.dataset.pid;
+    const mk = (tag, at, parent) => { const e = document.createElementNS(NS, tag); for (const k in at) e.setAttribute(k, at[k]); if (parent) parent.appendChild(e); return e; };
+    const defs = svg.querySelector('defs') || mk('defs', {}, svg);
+    mk('feGaussianBlur', { stdDeviation: 2.4 }, mk('filter', { id: id + 'b', x: '-10%', y: '-10%', width: '120%', height: '120%' }, defs));
+    mk('rect', { x: 0, y: 0, width: W, height: H }, mk('clipPath', { id: id + 'c' }, defs));
+    const lines = svg.querySelector('.pf-lines');
+    const outer = mk('g', { 'clip-path': `url(#${id}c)` });
+    lines.insertBefore(outer, lines.querySelector('.pf-line'));
+    const g = mk('g', { filter: `url(#${id}b)`, class: 'heat-g' }, outer);
+    const cw = W / gc, ch = H / gr;
+    const cells = [];
+    for (let r = 0; r < gr; r++) for (let c = 0; c < gc; c++) cells.push(mk('rect', { x: c * cw, y: r * ch, width: cw + 0.05, height: ch + 0.05, 'fill-opacity': 0 }, g));
+    const draw = no => {
+      const h = tk.players[no].heat, mx = Math.max(1, ...h);
+      cells.forEach((el, i) => {
+        const a = h[i] / mx;
+        el.setAttribute('fill', `hsl(${Math.round(44 - 34 * a)} 100% ${Math.round(60 - 8 * a)}%)`);
+        el.setAttribute('fill-opacity', a ? (0.12 + 0.83 * Math.pow(a, 0.75)).toFixed(3) : 0);
+      });
+    };
+    box.querySelectorAll('[data-no]').forEach(b => b.onclick = () => {
+      box.querySelectorAll('[data-no]').forEach(x => { const on = x === b; x.classList.toggle('on', on); x.setAttribute('aria-pressed', on); });
+      draw(b.dataset.no);
+    });
+    if (list.length) draw(list[0][0]);
   }
 
   function lineupBlock(m, op) {
@@ -949,11 +1005,12 @@
       const st = s.players[String(p.no)] || { apps: 0, mins: 0, gf: 0, ga: 0 };
       const ps = s.ps[String(p.no)];
       const passes = ps ? ps.ok + ps.bad : 0;
-      return { no: p.no, name: p.name, ...st, goals: s.scorers[p.no] || 0, starts: s.starts[p.no] || 0, ast: s.assists[p.no] || 0, passes, acc: passes ? ps.ok / passes : -1, int: ps ? ps.int : 0, pm: st.gf - st.ga };
+      return { no: p.no, name: p.name, ...st, goals: s.scorers[p.no] || 0, starts: s.starts[p.no] || 0, ast: s.assists[p.no] || 0, dist: (s.trk[String(p.no)] || {}).dist || 0, passes, acc: passes ? ps.ok / passes : -1, int: ps ? ps.int : 0, pm: st.gf - st.ga };
     });
     const cols = [['no', '#'], ['name', '球員'], ['goals', '進球'], ['starts', '先發']];
     if (Object.keys(s.assists).length) cols.push(['ast', '助攻']);
-    if (s.psMatches) cols.push(['passes', '傳球'], ['acc', '成功率'], ['int', '攔截']);
+    if (s.trkMatches) cols.push(['dist', '跑動 km']);
+    if (s.psMatches) cols.push(['passes', '傳球'], ['acc', '成功率'], ['int', '截球']);
     if (s.lineupMatches) cols.push(['apps', '出場'], ['mins', '時間'], ['gf', '在場進'], ['ga', '在場失'], ['pm', '+/−']);
     if (!cols.some(c => c[0] === pSort.k)) pSort = { k: 'goals', asc: false };
     let tbl;
@@ -968,6 +1025,7 @@
         const v = r[c];
         if (c === 'no') return `<td class="num rk-no">${v}</td>`;
         if (c === 'name') return `<td>${esc(v)}</td>`;
+        if (c === 'dist') return `<td class="n">${v ? (v / 1000).toFixed(1) : '<span class="muted">–</span>'}</td>`;
         if (c === 'acc') return `<td class="n">${v >= 0 ? Math.round(v * 100) + '%' : '<span class="muted">–</span>'}</td>`;
         if (c === 'starts') return `<td class="n">${v || '<span class="muted">–</span>'}</td>`;
         if (['gf', 'ga', 'pm', 'mins', 'apps'].includes(c) && !r.apps) return `<td class="n muted">–</td>`;
@@ -1168,7 +1226,7 @@
 
       <div class="lg-pane" data-pane="ps" hidden>
       <section class="card">
-        ${head('Passing', '傳球與攔截', '<label class="chip-chk toggle"><input type="checkbox" id="ps-undo">− 修正</label>')}
+        ${head('Passing', '傳球與截球', '<label class="chip-chk toggle"><input type="checkbox" id="ps-undo">− 修正</label>')}
         <div id="ps-box"></div>
       </section>
       </div>
@@ -1395,7 +1453,7 @@
       });
     })();
 
-    // 傳球與攔截
+    // 傳球與截球
     function renderPS() {
       const box = document.getElementById('ps-box');
       const ps = m.playerStats || {};
@@ -1406,7 +1464,7 @@
         return `<div class="ps-row${now.size && !now.has(String(p.no)) ? ' off' : ''}" data-no="${p.no}"><span class="ps-name"><b>${p.no}</b>${esc(p.name)}</span>
           <button type="button" class="ps-btn ok" data-k="ok">成功<b>${x.ok || 0}</b></button>
           <button type="button" class="ps-btn bad" data-k="bad">失誤<b>${x.bad || 0}</b></button>
-          <button type="button" class="ps-btn int" data-k="int">攔截<b>${x.int || 0}</b></button></div>`;
+          <button type="button" class="ps-btn int" data-k="int">截球<b>${x.int || 0}</b></button></div>`;
       };
       const now = onNow();
       const main = players.filter(p => inGame.has(String(p.no))).sort((a, b) => (now.has(String(b.no)) - now.has(String(a.no))) || a.no - b.no);
