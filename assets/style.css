@@ -731,3 +731,58 @@ details.more summary { font-size: .8rem; color: var(--muted); padding: 10px 0; }
 .tx-ed .field.inline { white-space: nowrap; }
 .tx-ed [data-p=swap] { max-width: 9em; }
 .tx-ed .field.grow { gap: 4px; }
+
+/* 正確站位 */
+.tx-cap { flex-wrap: wrap; }
+.tx-cap > div:not(.tx-fixsw) { flex: 1; min-width: 0; }
+.tx-fixsw { flex-basis: 100%; display: flex; }
+.tx-fixsw[hidden] { display: none; }
+.tx-fixsw button { flex: 1; }
+.tx-fixsw button[data-fix="1"].on { background: var(--win); color: #06281a; }
+.tx-cap.fixing { border-color: color-mix(in srgb, var(--win) 55%, var(--line)); }
+.tx-cap.fixing .tx-step { background: var(--win); color: #06281a; }
+.tx-ch .chip.has-fix::after { content: ''; width: 6px; height: 6px; border-radius: 50%; background: var(--win); margin-left: 2px; }
+.tx-tok.fixed .tx-ring { stroke: var(--win); stroke-width: .6; animation: none; }
+.tx-tok.fixed { opacity: 1 !important; }
+.tx-was { fill: none; stroke-width: .3; stroke-dasharray: .7 .5; opacity: .8; }
+.tx-was.us { stroke: var(--tok-us); } .tx-was.them { stroke: #9fc0ff; }
+.tx-arrow.fix { stroke: var(--win); stroke-width: .45; animation: none; }
+.tx-head.fix { fill: var(--win); }
+
+/* ---------- 重整：首頁比賽卡 ---------- */
+.next.mc { display: flex; flex-direction: column; align-items: stretch; gap: 12px; height: 100%; }
+.mc-top { display: grid; grid-template-columns: 1fr auto; gap: 14px; align-items: center; }
+.mc .when .opp { color: var(--muted); margin: 0; }
+.mc-pts { list-style: none; margin: 0; padding: 12px 0 0; border-top: 1px solid var(--line); display: grid; gap: 7px; font-size: .88rem; color: var(--text-2); counter-reset: k; }
+.mc-pts li { display: flex; gap: 9px; align-items: baseline; }
+.mc-pts li::before { content: ""; flex: none; width: 5px; height: 5px; border-radius: 50%; background: var(--line-2); transform: translateY(-2px); }
+.mc-pts.key li { counter-increment: k; }
+.mc-pts.key li::before { content: counter(k); width: auto; height: auto; background: none; transform: none; font-family: var(--num); font-weight: 700; color: var(--gold); min-width: .8em; }
+.mc-cta { margin-top: auto; display: inline-flex; align-items: center; gap: 6px; align-self: flex-start; font-size: .86rem; font-weight: 700; color: var(--gold); }
+.mc-cta span { transition: transform .2s var(--ease); }
+@media (hover: hover) { .mc:hover .mc-cta span { transform: translateX(3px); } }
+@media (max-width: 640px) {
+  .hero { grid-template-columns: auto 1fr; text-align: left; gap: 14px; padding: 18px; }
+  .hero .logo { width: 60px; height: 60px; margin: 0; }
+  .hero h1 { font-size: 1.25rem; }
+  .hero .sub, .form { justify-content: flex-start; }
+  .hero .form { margin-top: 8px; }
+  .stats { margin: 4px -18px -18px; }
+}
+
+/* ---------- 重整：檢討內的失球分析 ---------- */
+.sec-h { padding: 6px 2px 0; }
+.sec-h .head { margin-bottom: 0; }
+.rv .goals { align-items: start; }
+.fixes { padding-top: 12px; border-top: 1px solid var(--line); }
+.fixes .kicker { color: var(--win); }
+.fixes ol { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 6px; }
+.fixes button { width: 100%; text-align: left; display: grid; gap: 2px; padding: 9px 12px; border-radius: 10px; border: 1px solid var(--line); border-left: 2px solid var(--win); background: var(--surface-2); color: inherit; cursor: pointer; font: inherit; transition: border-color .2s, background .2s; }
+.fixes button b { font-size: .86rem; }
+.fixes button span { font-size: .84rem; color: var(--text-2); }
+@media (hover: hover) { .fixes button:hover { background: var(--surface-3); } }
+
+/* ---------- 重整：記錄步驟 ---------- */
+.lg-pane > * + * { margin-top: 16px; }
+.lg-pane[hidden] { display: none; }
+.ev-min-s { font-size: 1.05rem; font-weight: 700; min-width: 2.4em; color: var(--text-2); }

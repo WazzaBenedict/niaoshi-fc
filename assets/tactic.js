@@ -3,7 +3,8 @@
 //   tracks:[{id, side, no, gk, p:[x,y,…], vis:[1,0,…]}],
 //   ball:{ segments:[{t0,t1,type:'carry'|'pass'|'shot', holder|from,to}] },
 //   keys:[{t, title, caption, highlight:[id], line:[id], gap:{a,b,label}, zones:[{x0,y0,x1,y1,label}|{pts,label}],
-//          arrows:[{type, from:[x,y]|id, to:[x,y]|id}], labels:[{at:[x,y], text}]}] }
+//          arrows:[{type, from:[x,y]|id, to:[x,y]|id}], labels:[{at:[x,y], text}],
+//          fix:{text, moves:[{id, to:[x,y]}]}}] }   fix＝這個畫面的正確站位
 // 座標：x 0–100 左→右，y 0–100 上＝對方球門（偵察片段為被分析隊的球門）
 (function () {
   'use strict';
@@ -40,11 +41,13 @@
     const vidBase = clip.video ? clip.video.replace(/([?&])t=\d+s?/, '$1').replace(/[?&]$/, '') : null;
     const vidAt = s => vidBase && start != null ? vidBase + (vidBase.includes('?') ? '&' : '?') + 't=' + Math.floor(start + s) : clip.video;
 
+    const hasFix = k => !!(k && k.fix && ((k.fix.moves && k.fix.moves.length) || k.fix.text));
     // ---- 版面 ----
     container.innerHTML = `
-      ${keys.length ? `<div class="tx-ch" role="group" aria-label="關鍵畫面">${keys.map((k, i) => `<button type="button" class="chip" data-k="${i}"><span class="num">${i + 1}</span>${escH(k.title || '')}</button>`).join('')}</div>` : ''}
+      ${keys.length ? `<div class="tx-ch" role="group" aria-label="關鍵畫面">${keys.map((k, i) => `<button type="button" class="chip${hasFix(k) ? ' has-fix' : ''}" data-k="${i}"><span class="num">${i + 1}</span>${escH(k.title || '')}</button>`).join('')}</div>` : ''}
       <div class="pitch-wrap tx-stage"></div>
-      <div class="tx-cap" aria-live="polite"><span class="tx-step num"></span><div><b class="tx-title"></b><span class="tx-text"></span></div></div>
+      <div class="tx-cap" aria-live="polite"><span class="tx-step num"></span><div><b class="tx-title"></b><span class="tx-text"></span></div>
+        <div class="seg tx-fixsw" role="group" aria-label="站位" hidden><button type="button" data-fix="0" class="on">實際站位</button><button type="button" data-fix="1">正確站位</button></div></div>
       <div class="tx-bar">
         <button type="button" class="tx-btn tx-prev" aria-label="上一個關鍵畫面"><svg viewBox="0 0 16 16"><path d="M4 3h1.6v10H4zM13 3.5v9L6.5 8z"/></svg></button>
         <button type="button" class="tx-play" aria-label="播放"><svg viewBox="0 0 16 16"><path class="i-play" d="M5 3.5v9l7.5-4.5z"/><path class="i-pause" d="M4.5 3.5h2.6v9H4.5zM8.9 3.5h2.6v9H8.9z"/></svg></button>
@@ -65,7 +68,7 @@
     svg.querySelector('.pf-tokens').remove();
     svg.querySelectorAll('.pf-arrows').forEach(x => x.remove());
     const defs = svg.querySelector('defs') || el('defs', {}, svg);
-    ['pass', 'run', 'dribble', 'shot'].forEach(k => {
+    ['pass', 'run', 'dribble', 'shot', 'fix'].forEach(k => {
       const mk = el('marker', { id: `${id}-${k}`, viewBox: '0 0 10 10', refX: 7, refY: 5, markerWidth: 4.5, markerHeight: 4.5, orient: 'auto-start-reverse' }, defs);
       el('path', { d: 'M0,0 L10,5 L0,10 z', class: `tx-head ${k}` }, mk);
     });
@@ -73,7 +76,7 @@
     el('rect', { width: 0.55, height: 1.6, class: 'tx-hatch' }, pat);
 
     const L = {};
-    ['zones', 'line', 'gap', 'trails', 'arrows', 'live', 'tokens', 'ball', 'labels'].forEach(k => { L[k] = el('g', { class: 'tx-' + k }, svg); });
+    ['zones', 'line', 'gap', 'trails', 'arrows', 'live', 'fix', 'tokens', 'ball', 'labels'].forEach(k => { L[k] = el('g', { class: 'tx-' + k }, svg); });
     const R = clip.crop ? 2.1 : 2.6;
 
     const toks = tracks.map(t => {
@@ -99,7 +102,12 @@
       return [p[2 * i] + (p[2 * j] - p[2 * i]) * a, p[2 * i + 1] + (p[2 * j + 1] - p[2 * i + 1]) * a];
     };
     const visAt = (t, time) => { if (!t.vis) return true; const i = Math.round(Math.max(0, Math.min(time / dt, n - 1))); return t.vis[i] !== 0; };
-    const pointOf = (ref, time) => Array.isArray(ref) ? ref : byId[ref] ? posAt(byId[ref], time) : null;
+    // 正確站位：fixA 0→1 由實際位置滑到建議位置
+    let fixOn = false, fixA = 0, fixRaf = 0;
+    const lerp = (a, b, k) => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k];
+    const fixMoves = () => { const k = shownKey >= 0 ? keys[shownKey] : null; return fixA > 0 && k && k.fix && k.fix.moves ? k.fix.moves : null; };
+    const posNow = (t, time) => { const q = posAt(t, time), mv = fixMoves(), m = mv && mv.find(x => x.id === t.id); return m ? lerp(q, m.to, fixA) : q; };
+    const pointOf = (ref, time) => Array.isArray(ref) ? ref : byId[ref] ? posNow(byId[ref], time) : null;
     const foot = (tid, time) => {
       const t = byId[tid];
       if (!t) return null;
@@ -127,6 +135,7 @@
     let shownKey = -1;
     function drawKey(ki, time) {
       ['zones', 'line', 'gap', 'arrows', 'labels'].forEach(k => { L[k].innerHTML = ''; });
+      if (ki !== shownKey) { fixOn = false; fixA = 0; cancelAnimationFrame(fixRaf); }
       shownKey = ki;
       svg.classList.toggle('keyed', ki >= 0);
       const hl = new Set(ki >= 0 ? keys[ki].highlight || [] : []);
@@ -163,7 +172,8 @@
         if (lab) tag(L.line, [qs[qs.length - 1][0] + 2, qs[qs.length - 1][1]], lab, 'line', 'start');
       }
       const gp = k.gap;
-      if (gp) {
+      const mvs = fixMoves();
+      if (gp && !(mvs && mvs.some(x => x.id === gp.a || x.id === gp.b))) {
         const a = pointOf(gp.a, time), b = pointOf(gp.b, time);
         if (a && b) {
           el('line', { x1: sx(a[0]), y1: sy(a[1]), x2: sx(b[0]), y2: sy(b[1]), class: 'tx-gapl' }, L.gap);
@@ -190,21 +200,48 @@
     const playBtn = container.querySelector('.tx-play'), spBtn = container.querySelector('.tx-speed');
     const chips = [...container.querySelectorAll('.tx-ch [data-k]')];
     const vidA = container.querySelector('.tx-vid');
+    const fixSw = container.querySelector('.tx-fixsw');
+    function setFix(on, instant) {
+      fixOn = !!on;
+      cancelAnimationFrame(fixRaf);
+      setCaption(shownKey);
+      const from = fixA, to = fixOn ? 1 : 0, t0 = performance.now(), D = instant || matchMedia('(prefers-reduced-motion: reduce)').matches ? 1 : 520;
+      const step = ts => {
+        const k = Math.min(1, (ts - t0) / D), e = 1 - Math.pow(1 - k, 3);
+        fixA = from + (to - from) * e;
+        draw(time);
+        if (k < 1 && container.isConnected) fixRaf = requestAnimationFrame(step);
+      };
+      fixRaf = requestAnimationFrame(step);
+    }
     const TRAIL = 2.0;
     function keyIndexAt(time) { let k = -1; keys.forEach((x, i) => { if (x.t <= time + 1e-6) k = i; }); return k; }
     function setCaption(ki) {
       cap.classList.toggle('on', ki >= 0);
       stepEl.textContent = ki >= 0 ? `${ki + 1}/${keys.length}` : '';
       titleEl.textContent = ki >= 0 ? keys[ki].title || '' : '';
-      textEl.textContent = ki >= 0 ? keys[ki].caption || '' : '';
+      const fx = ki >= 0 && ki === shownKey && hasFix(keys[ki]) ? keys[ki].fix : null;
+      textEl.textContent = ki >= 0 ? (fx && fixOn && fx.text ? fx.text : keys[ki].caption || '') : '';
+      cap.classList.toggle('fixing', !!(fx && fixOn));
+      fixSw.hidden = !fx;
+      fixSw.querySelectorAll('[data-fix]').forEach(b => { const on = (b.dataset.fix === '1') === fixOn; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
       chips.forEach((c, i) => c.classList.toggle('on', i === ki));
     }
     function draw(time, near) {
       const hlSet = new Set(shownKey >= 0 ? keys[shownKey].highlight || [] : []);
+      const mv = fixMoves();
+      L.fix.innerHTML = '';
       toks.forEach(o => {
-        const q = posAt(o.t, time);
+        const real = posAt(o.t, time);
+        const mvd = mv && mv.find(x => x.id === o.t.id);
+        const q = mvd ? lerp(real, mvd.to, fixA) : real;
         o.g.setAttribute('transform', `translate(${sx(q[0]).toFixed(3)} ${sy(q[1]).toFixed(3)})`);
-        o.g.classList.toggle('ghost', !visAt(o.t, time));
+        o.g.classList.toggle('ghost', !visAt(o.t, time) && !mvd);
+        o.g.classList.toggle('fixed', !!mvd);
+        if (mvd) {
+          el('circle', { cx: sx(real[0]), cy: sy(real[1]), r: R, class: `tx-was ${o.t.side === 'them' ? 'them' : 'us'}` }, L.fix);
+          if (Math.hypot(q[0] - real[0], q[1] - real[1]) > 2.5) arrowEl(L.fix, real, shorten(real, q, R + 0.7), 'fix');
+        }
         if (hlSet.has(o.t.id)) {
           const pts = [];
           for (let s = Math.max(0, time - TRAIL); s < time; s += dt) pts.push(posAt(o.t, s));
@@ -231,11 +268,12 @@
     }
 
     // ---- 播放控制 ----
-    let time = 0, playing = false, speed = 1, last = 0, raf = 0, hold = 0, nextKey = 0;
+    let time = 0, playing = false, speed = 1, last = 0, raf = 0, hold = 0, nextKey = 0, holdQ = [];
     const setBtn = () => { playBtn.classList.toggle('on', playing); playBtn.setAttribute('aria-label', playing ? '暫停' : '播放'); };
     function goKey(ki, pause = true) {
       ki = Math.max(0, Math.min(keys.length - 1, ki));
       time = keys[ki].t; nextKey = ki + 1;
+      holdQ = [];
       if (pause) { playing = false; setBtn(); cancelAnimationFrame(raf); }
       drawKey(ki, time); setCaption(ki); draw(time);
     }
@@ -244,11 +282,13 @@
       if (!container.isConnected) { playing = false; return; }
       const d = (ts - last) / 1000; last = ts;
       if (hold > 0) { hold -= d; raf = requestAnimationFrame(tick); return; }
+      if (holdQ.length) { const q = holdQ.shift(); q.fn(); hold = q.d; raf = requestAnimationFrame(tick); return; }
       const prev = time;
       time = Math.min(dur, time + d * speed);
       if (nextKey < keys.length && keys[nextKey].t <= time && keys[nextKey].t >= prev - 1e-6) {
         time = keys[nextKey].t;
         drawKey(nextKey, time); setCaption(nextKey);
+        if (hasFix(keys[nextKey]) && (keys[nextKey].fix.moves || []).length) holdQ = [{ fn: () => setFix(true), d: 3.2 }, { fn: () => setFix(false), d: 0.7 }];
         nextKey++; hold = HOLD;
       } else if (shownKey >= 0 && time - keys[shownKey].t > 0.9) {
         drawKey(-1, time);
@@ -261,14 +301,16 @@
       if (time >= dur - 1e-3) { time = 0; drawKey(-1, 0); setCaption(-1); }
       nextKey = keys.findIndex(k => k.t >= time - 1e-6 && !(shownKey >= 0 && keys[shownKey] === k && Math.abs(k.t - time) < 1e-6));
       if (nextKey < 0) nextKey = keys.length;
-      playing = true; hold = 0; last = performance.now(); setBtn();
+      if (fixOn) setFix(false, true);
+      playing = true; hold = 0; holdQ = []; last = performance.now(); setBtn();
       cancelAnimationFrame(raf); raf = requestAnimationFrame(tick);
     }
-    function pause() { playing = false; setBtn(); cancelAnimationFrame(raf); }
+    function pause() { playing = false; holdQ = []; setBtn(); cancelAnimationFrame(raf); }
     playBtn.onclick = () => playing ? pause() : play();
     container.querySelector('.tx-prev').onclick = () => { const k = keyIndexAt(time - 0.05); goKey(shownKey >= 0 && Math.abs(keys[shownKey].t - time) < 0.05 ? shownKey - 1 : Math.max(0, k)); };
     container.querySelector('.tx-next').onclick = () => goKey(keyIndexAt(time + 0.01) + (Math.abs((keys[keyIndexAt(time + 0.01)] || {}).t - time) < 0.05 ? 1 : 0));
     chips.forEach(c => c.onclick = () => goKey(+c.dataset.k));
+    fixSw.querySelectorAll('[data-fix]').forEach(b => b.onclick = () => { pause(); setFix(b.dataset.fix === '1'); });
     range.oninput = () => {
       pause();
       time = +range.value;
@@ -312,7 +354,7 @@
       box.innerHTML = `
         <div class="tx-ed-row">
           <div class="seg" role="group" aria-label="工具">
-            ${[['move', '移動'], ['hl', '強調'], ['line', '防線'], ['gap', '距離'], ['arrow', '箭頭'], ['zone', '區域'], ['label', '文字']].map(([k, t]) => `<button type="button" data-tool="${k}" class="${tool === k ? 'on' : ''}" ${k !== 'move' && !K ? 'disabled' : ''}>${t}</button>`).join('')}
+            ${[['move', '移動'], ['hl', '強調'], ['line', '防線'], ['gap', '距離'], ['arrow', '箭頭'], ['zone', '區域'], ['label', '文字'], ['fix', '正確站位']].map(([k, t]) => `<button type="button" data-tool="${k}" class="${tool === k ? 'on' : ''}" ${k !== 'move' && !K ? 'disabled' : ''}>${t}</button>`).join('')}
           </div>
           <button type="button" class="btn small ghost" data-act="undo" ${undo.length ? '' : 'disabled'}>復原</button>
         </div>
@@ -326,6 +368,7 @@
         </div>
         ${K ? `<div class="tx-ed-row"><label class="field grow">標題<input data-k="title" value="${escH(K.title || '')}"></label></div>
           <div class="tx-ed-row"><label class="field grow">說明<input data-k="caption" value="${escH(K.caption || '')}"></label></div>
+          ${tool === 'fix' ? `<div class="tx-ed-row"><label class="field grow">正確站位說明<input data-fx="text" value="${escH((K.fix && K.fix.text) || '')}" placeholder="例：#42 跟住後插上的人"></label></div>` : ''}
           <div class="tx-ed-list">${annList(K)}</div>` : ''}
         ${st ? `<div class="tx-ed-row sel"><b>${escH(nm(st))}</b>
           <label class="field inline">背號<input data-p="no" value="${escH(st.no || '')}" list="${id}-ros" inputmode="numeric" size="4"></label>
@@ -336,10 +379,15 @@
             ${holderNow && holderNow !== st.id ? `<button type="button" class="btn small ghost" data-ball="pass">傳給他</button>` : ''}
             <button type="button" class="btn small ghost" data-ball="shot">射門</button>
             ${segs.some(sg => sg.t0 <= time + 1e-6 && time <= sg.t1 + 1e-6) ? `<button type="button" class="btn small ghost danger" data-ball="del">刪除這段球權</button>` : ''}</div>`
-        : `<p class="muted small tx-hint">${tool === 'move' ? '點球員可改背號、交換身分、設定持球；拖曳可修正位置' : ''}</p>`}
+        : `<p class="muted small tx-hint">${tool === 'move' ? '點球員可改背號、交換身分、設定持球；拖曳可修正位置' : tool === 'fix' ? '把球員拖到該站的位置；點一下已移動的球員可還原' : ''}</p>`}
         <datalist id="${id}-ros">${roster.map(p => `<option value="${escH(p.no)}">${escH(p.name)}</option>`).join('')}</datalist>`;
       container.appendChild(box);
       if (sel && byId[sel]) toks.find(o => o.t.id === sel).g.classList.add('sel');
+      const tidyFix = () => { if (K && K.fix && !(K.fix.moves && K.fix.moves.length) && !K.fix.text) delete K.fix; };
+      if (tool === 'fix' && K) { fixOn = true; fixA = 1; setCaption(ki); draw(time); }
+      const fxT = box.querySelector('[data-fx=text]');
+      if (fxT) { fxT.onfocus = () => snapshot(); fxT.oninput = () => { K.fix = K.fix || { moves: [] }; K.fix.text = fxT.value; if (!fxT.value) delete K.fix.text; setCaption(ki); opts.onChange && opts.onChange(clip); }; fxT.onblur = () => { tidyFix(); opts.onChange && opts.onChange(clip); }; }
+      let fdrag = null;
 
       function annList(k) {
         const it = [];
@@ -350,6 +398,7 @@
         (k.arrows || []).forEach((a, i) => it.push(['arrows', i, { pass: '傳球', run: '跑位', dribble: '帶球', shot: '射門' }[a.type || a.kind] + '箭頭']));
         (k.zones || []).forEach((z, i) => it.push(['zones', i, '區域 ' + (z.label || '')]));
         (k.labels || []).forEach((l, i) => it.push(['labels', i, '文字 ' + (l.text || '')]));
+        ((k.fix && k.fix.moves) || []).forEach((mv, i) => it.push(['fixm', i, '正確站位 ' + nm(byId[mv.id])]));
         return it.map(([f, i, t]) => `<span class="pill">${escH(t)}<button type="button" data-rm="${f}:${i}" aria-label="移除">✕</button></span>`).join('');
       }
 
@@ -373,7 +422,8 @@
       box.querySelectorAll('[data-rm]').forEach(b => b.onclick = () => {
         const [f, i] = b.dataset.rm.split(':');
         snapshot();
-        if (f === 'line' || f === 'gap') delete K[f];
+        if (f === 'fixm') { K.fix.moves.splice(+i, 1); tidyFix(); }
+        else if (f === 'line' || f === 'gap') delete K[f];
         else { K[f].splice(+i, 1); if (!K[f].length) delete K[f]; }
         commit();
       });
@@ -441,6 +491,7 @@
           return;
         }
         if (!K) return;
+        if (tool === 'fix') { if (!pid) return; ev.preventDefault(); fdrag = { id: pid, p0: p, moved: false }; svg.setPointerCapture(ev.pointerId); return; }
         if (tool === 'hl' && pid) { snapshot(); K.highlight = K.highlight || []; const j = K.highlight.indexOf(pid); if (j >= 0) K.highlight.splice(j, 1); else K.highlight.push(pid); if (!K.highlight.length) delete K.highlight; commit(); return; }
         if (tool === 'line' && pid) { snapshot(); let ln = Array.isArray(K.line) ? K.line : (K.line && K.line.ids) || []; const lab = !Array.isArray(K.line) && K.line && K.line.label; const j = ln.indexOf(pid); if (j >= 0) ln.splice(j, 1); else ln.push(pid); K.line = ln.length ? ln : undefined; if (!ln.length) delete K.line; commit(); return; }
         if (tool === 'gap' && pid) {
@@ -458,6 +509,17 @@
         }
       });
       svg.addEventListener('pointermove', ev => {
+        if (fdrag) {
+          const p = toPt(ev);
+          if (!fdrag.moved && Math.hypot(p[0] - fdrag.p0[0], p[1] - fdrag.p0[1]) < 0.8) return;
+          if (!fdrag.moved) { snapshot(); fdrag.moved = true; }
+          K.fix = K.fix || { moves: [] }; K.fix.moves = K.fix.moves || [];
+          const to = [+p[0].toFixed(1), +p[1].toFixed(1)];
+          const cur = K.fix.moves.find(x => x.id === fdrag.id);
+          if (cur) cur.to = to; else K.fix.moves.push({ id: fdrag.id, to });
+          draw(time);
+          return;
+        }
         if (drag) {
           const p = toPt(ev);
           const dx = p[0] - drag.p0[0], dy = p[1] - drag.p0[1];
@@ -484,6 +546,13 @@
         }
       });
       const end = ev => {
+        if (fdrag) {
+          const d = fdrag; fdrag = null;
+          if (d.moved) { commit(); return; }
+          const j = K.fix && K.fix.moves ? K.fix.moves.findIndex(x => x.id === d.id) : -1;
+          if (j >= 0) { snapshot(); K.fix.moves.splice(j, 1); tidyFix(); commit(); }
+          return;
+        }
         if (drag) {
           const d = drag; drag = null;
           if (d.moved) commit();
@@ -514,7 +583,8 @@
       const usN = tm.us || '鳥仕', thN = tm.them || '對手';
       return `<span><i class="tk ${subject ? 'nu' : 'us'}"></i>${escH(usN)}</span><span><i class="tk them"></i>${escH(thN)}</span>${tracks.some(t => t.vis && t.vis.includes(0)) ? '<span><i class="tk ghost"></i>畫面外</span>' : ''}`;
     }
-    return { play, pause, goKey, duration: dur };
+    const showFix = t => { const i = keys.findIndex(k => Math.abs(k.t - t) < 1e-6); if (i < 0) return; goKey(i); if (hasFix(keys[i])) setFix(true); };
+    return { play, pause, goKey, showFix, duration: dur };
   }
 
   window.Tactic = { tactical };
