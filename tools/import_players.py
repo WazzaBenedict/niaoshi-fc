@@ -34,7 +34,7 @@ for p in src['players']:
     s = {k: int(p[f]) for k, f in (('ok', 'passes_ok'), ('bad', 'passes_bad'), ('int', 'interceptions')) if p.get(f)}
     if s: ps[no] = s
 m['tracking'] = trk
-if ps: m['playerStats'] = ps
+if ps and not m.get('ballLog'): m['playerStats'] = ps  # 已有看片記錄時以看片記錄為準
 txt = json.dumps(ms, ensure_ascii=False, indent=2)
 txt = re.sub(r'\[\s*((?:-?\d+(?:\.\d+)?|null)(?:\s*,\s*(?:-?\d+(?:\.\d+)?|null))*)\s*\]', lambda mm: '[' + re.sub(r'\s+', '', mm.group(1)) + ']', txt)
 open(path, 'w', encoding='utf-8').write(txt + '\n')
