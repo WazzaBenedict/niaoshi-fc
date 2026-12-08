@@ -120,8 +120,8 @@
       if (m.playerStats && Object.keys(m.playerStats).length) {
         s.psMatches++;
         Object.entries(m.playerStats).forEach(([n, v]) => {
-          const t = s.ps[n] = s.ps[n] || { ok: 0, bad: 0, int: 0, games: 0 };
-          t.ok += v.ok || 0; t.bad += v.bad || 0; t.int += v.int || 0; t.games++;
+          const t = s.ps[n] = s.ps[n] || { ok: 0, bad: 0, int: 0, tk: 0, games: 0 };
+          t.ok += v.ok || 0; t.bad += v.bad || 0; t.int += v.int || 0; t.tk += v.tk || 0; t.games++;
         });
       }
       if (m.tracking && m.tracking.players && Object.keys(m.tracking.players).length) {
@@ -860,6 +860,10 @@
       : '';
     panel.innerHTML = `<div class="grid">${xi}${side ? `<div class="${xi ? 'c7' : 'c12'} stack">${op ? lineupBlock(m, op) : ''}${psHtml}</div>` : ''}</div>`;
     panel.querySelectorAll('[data-heat]').forEach(box => mountHeat(box, m));
+    panel.querySelectorAll('[data-ball]').forEach(box => {
+      const draw = h => { box.innerHTML = ballTable(m, h); box.querySelectorAll('[data-bh]').forEach(b => b.onclick = () => draw(b.dataset.bh)); };
+      draw('all');
+    });
   }
 
   const clipCards = (m, clips, key) => (clips || []).map((c, i) => {
@@ -900,11 +904,51 @@
     if (gc) gc.mount(panel);
   }
 
+  // 傳球、截球、搶斷：由看片記錄（ballLog）算出
+  const BK = ['ok', 'bad', 'int', 'tk'];
+  function ballStats(log, half) {
+    const r = { us: {}, tot: { us: { ok: 0, bad: 0, int: 0, tk: 0 }, them: { ok: 0, bad: 0, int: 0, tk: 0 } } };
+    (log || []).forEach(e => {
+      if (half !== 'all' && String(e.h) !== String(half)) return;
+      if (!BK.includes(e.k)) return;
+      r.tot[e.side === 'them' ? 'them' : 'us'][e.k]++;
+      if (e.side !== 'them' && e.no) { const x = r.us[e.no] = r.us[e.no] || { ok: 0, bad: 0, int: 0, tk: 0 }; x[e.k]++; }
+    });
+    return r;
+  }
+  function derivePS(m) {
+    if (!m.ballLog || !m.ballLog.length) { delete m.playerStats; return; }
+    const ps = {};
+    Object.entries(ballStats(m.ballLog, 'all').us).forEach(([n, v]) => { const x = {}; BK.forEach(k => { if (v[k]) x[k] = v[k]; }); ps[n] = x; });
+    m.playerStats = ps;
+  }
+  const pctOf = (ok, bad) => ok + bad ? Math.round(ok / (ok + bad) * 100) + '%' : '–';
+  // 傳球表：可切全場／上半／下半，含全隊與對手合計
+  function ballTable(m, half, compact) {
+    const log = m.ballLog || [];
+    if (!log.length) return '';
+    const s = ballStats(log, half);
+    const dash = '<span class="muted">–</span>';
+    const rows = Object.entries(s.us).map(([n, v]) => ({ n, ...v })).sort((a, b) => (b.ok + b.bad) - (a.ok + a.bad) || (b.int + b.tk) - (a.int + a.tk) || a.n - b.n);
+    const cells = v => `<td class="n">${v.ok + v.bad || dash}</td><td class="n">${pctOf(v.ok, v.bad)}</td><td class="n">${v.int || dash}</td><td class="n">${v.tk || dash}</td>`;
+    const noNo = s.tot.us.ok + s.tot.us.bad + s.tot.us.int + s.tot.us.tk - rows.reduce((a, r) => a + r.ok + r.bad + r.int + r.tk, 0);
+    const hasThem = BK.some(k => s.tot.them[k]);
+    const halves = [...new Set(log.map(e => e.h))].length > 1;
+    return `${halves ? `<div class="seg bh" role="group" aria-label="時段">${[['all', '全場'], ['1', '上半'], ['2', '下半']].map(([k, t]) => `<button type="button" data-bh="${k}" class="${String(half) === k ? 'on' : ''}" aria-pressed="${String(half) === k}">${t}</button>`).join('')}</div>` : ''}
+      <div class="scroll"><table class="t pstat"><thead><tr><th>球員</th><th class="n">傳球</th><th class="n">成功率</th><th class="n">截球</th><th class="n">搶斷</th></tr></thead><tbody>
+      ${rows.map(r => `<tr><td><span class="num shirt-s">${esc(r.n)}</span>${compact ? '' : esc(pname(r.n))}${compact ? `<span class="muted">${esc(pname(r.n))}</span>` : ''}</td>${cells(r)}</tr>`).join('')}
+      <tr class="total"><td>鳥仕${noNo ? ` <small class="muted">含未填背號 ${noNo}</small>` : ''}</td>${cells(s.tot.us)}</tr>
+      ${hasThem ? `<tr class="them-row"><td>對手</td>${cells(s.tot.them)}</tr>` : ''}
+      </tbody></table></div>`;
+  }
+
   // 球員數據：跑動（影片追蹤）＋傳球、截球
   function psBlock(m) {
-    const ps = m.playerStats || {}, tk = (m.tracking && m.tracking.players) || {};
+    const hasLog = !!(m.ballLog && m.ballLog.length);
+    const ballCard = hasLog ? `<section class="card">${head('Passing', '傳球與截球')}<div data-ball></div></section>` : '';
+    const ps = hasLog ? {} : m.playerStats || {}, tk = (m.tracking && m.tracking.players) || {};
     const nos = [...new Set([...Object.keys(ps), ...Object.keys(tk)])];
-    if (!nos.length) return '';
+    if (!nos.length) return ballCard;
     const hasT = Object.keys(tk).length > 0, hasP = Object.keys(ps).length > 0;
     const rows = nos.map(n => { const v = ps[n] || {}, t = tk[n] || {}, dist = (t.dist || 0) + (t.est || 0); return { n, ok: v.ok || 0, bad: v.bad || 0, int: v.int || 0, dist, est: t.est || 0, on: t.on || 0, gk: !!t.gk, mpm: t.on && dist ? Math.round(dist / (t.on / 60)) : 0 }; })
       .sort((a, b) => hasT ? b.dist - a.dist || a.n - b.n : (b.ok + b.bad) - (a.ok + a.bad) || b.int - a.int);
@@ -921,7 +965,7 @@
       <div class="scroll"><table class="t pstat"><thead><tr><th>球員</th>${anyOn ? '<th class="n">上場</th>' : ''}${hasT ? `<th class="n">跑動 km</th>${anyOn ? '<th class="n">m/分</th>' : ''}${anyEst ? '<th class="n">推測</th>' : ''}` : ''}${hasP ? '<th class="n">傳球</th><th class="n">成功率</th><th class="n">截球</th>' : ''}</tr></thead><tbody>
       ${rows.map(r => `<tr><td><span class="num shirt-s">${esc(r.n)}</span>${esc(pname(r.n))}${r.gk ? ' <span class="pill">GK</span>' : ''}</td>${onTd(r)}${hasT ? `<td class="n">${km(r)}</td>${mpmTd(r)}${estTd(r)}` : ''}${hasP ? `<td class="n">${r.ok + r.bad || '<span class="muted">–</span>'}</td><td class="n">${pct(r.ok, r.bad)}</td><td class="n">${r.int || '<span class="muted">–</span>'}</td>` : ''}</tr>`).join('')}
       <tr class="total"><td>全隊</td>${anyOn ? '<td></td>' : ''}${hasT ? `<td class="n">${(tot.dist / 1000).toFixed(1)}</td>${anyOn ? '<td></td>' : ''}${anyEst ? '<td class="n muted">' + (tot.dist ? Math.round(rows.reduce((a, r) => a + r.est, 0) / tot.dist * 100) + '%' : '–') + '</td>' : ''}` : ''}${hasP ? `<td class="n">${tot.ok + tot.bad}</td><td class="n">${pct(tot.ok, tot.bad)}</td><td class="n">${tot.int}</td>` : ''}</tr>
-      </tbody></table></div>${cv}</section>`;
+      </tbody></table></div>${cv}</section>${ballCard}`;
   }
 
   // 站位熱區
@@ -1016,12 +1060,12 @@
       const st = s.players[String(p.no)] || { apps: 0, mins: 0, gf: 0, ga: 0 };
       const ps = s.ps[String(p.no)];
       const passes = ps ? ps.ok + ps.bad : 0;
-      return { no: p.no, name: p.name, ...st, goals: s.scorers[p.no] || 0, starts: s.starts[p.no] || 0, ast: s.assists[p.no] || 0, dist: (s.trk[String(p.no)] || {}).dist || 0, passes, acc: passes ? ps.ok / passes : -1, int: ps ? ps.int : 0, pm: st.gf - st.ga };
+      return { no: p.no, name: p.name, ...st, goals: s.scorers[p.no] || 0, starts: s.starts[p.no] || 0, ast: s.assists[p.no] || 0, dist: (s.trk[String(p.no)] || {}).dist || 0, passes, acc: passes ? ps.ok / passes : -1, int: ps ? ps.int : 0, tk: ps ? ps.tk : 0, pm: st.gf - st.ga };
     });
     const cols = [['no', '#'], ['name', '球員'], ['goals', '進球'], ['starts', '先發']];
     if (Object.keys(s.assists).length) cols.push(['ast', '助攻']);
     if (s.trkMatches) cols.push(['dist', '跑動 km']);
-    if (s.psMatches) cols.push(['passes', '傳球'], ['acc', '成功率'], ['int', '截球']);
+    if (s.psMatches) cols.push(['passes', '傳球'], ['acc', '成功率'], ['int', '截球'], ['tk', '搶斷']);
     if (s.lineupMatches) cols.push(['apps', '出場'], ['mins', '時間'], ['gf', '在場進'], ['ga', '在場失'], ['pm', '+/−']);
     if (!cols.some(c => c[0] === pSort.k)) pSort = { k: 'goals', asc: false };
     let tbl;
@@ -1236,10 +1280,16 @@
       </div>
 
       <div class="lg-pane" data-pane="ps" hidden>
-      <section class="card">
-        ${head('Passing', '傳球與截球', '<label class="chip-chk toggle"><input type="checkbox" id="ps-undo">− 修正</label>')}
-        <div id="ps-box"></div>
+      <div class="grid">
+      <section class="card c7">
+        ${head('Video tagging', '看片記錄')}
+        <div id="tg-box" class="tg"></div>
       </section>
+      <section class="card c5 self-start">
+        ${head('Summary', '統計')}
+        <div id="ps-sum"></div>
+      </section>
+      </div>
       </div>
 
       <div class="lg-pane" data-pane="pub" hidden>
@@ -1464,41 +1514,22 @@
       });
     })();
 
-    // 傳球與截球
-    function renderPS() {
-      const box = document.getElementById('ps-box');
-      const ps = m.playerStats || {};
-      const inGame = new Set([...starters(), ...(m.events || []).filter(e => e.type === 'sub').map(e => String(e.on))]);
-      Object.keys(ps).forEach(n => inGame.add(n));
-      const row = p => {
-        const x = ps[p.no] || {};
-        return `<div class="ps-row${now.size && !now.has(String(p.no)) ? ' off' : ''}" data-no="${p.no}"><span class="ps-name"><b>${p.no}</b>${esc(p.name)}</span>
-          <button type="button" class="ps-btn ok" data-k="ok">成功<b>${x.ok || 0}</b></button>
-          <button type="button" class="ps-btn bad" data-k="bad">失誤<b>${x.bad || 0}</b></button>
-          <button type="button" class="ps-btn int" data-k="int">截球<b>${x.int || 0}</b></button></div>`;
-      };
-      const now = onNow();
-      const main = players.filter(p => inGame.has(String(p.no))).sort((a, b) => (now.has(String(b.no)) - now.has(String(a.no))) || a.no - b.no);
-      const rest = players.filter(p => !inGame.has(String(p.no)));
-      box.innerHTML = `${main.map(row).join('')}
-        ${rest.length ? `<details class="more" ${main.length ? '' : 'open'}><summary>${main.length ? `其他球員 ${rest.length}` : '全部球員'}</summary>${rest.map(row).join('')}</details>` : ''}`;
-      box.querySelectorAll('.ps-btn').forEach(b => b.onclick = () => {
-        const no = b.closest('.ps-row').dataset.no, k = b.dataset.k;
-        m.playerStats = m.playerStats || {};
-        const x = m.playerStats[no] = m.playerStats[no] || {};
-        const undo = document.getElementById('ps-undo').checked;
-        x[k] = Math.max(0, (x[k] || 0) + (undo ? -1 : 1));
-        if (!x[k]) delete x[k];
-        b.querySelector('b').textContent = x[k] || 0;
-        if (!x.ok && !x.bad && !x.int) delete m.playerStats[no];
-        if (!Object.keys(m.playerStats).length) delete m.playerStats;
-        b.classList.remove('pulse'); void b.offsetWidth; b.classList.add('pulse');
-        if (navigator.vibrate) try { navigator.vibrate(8); } catch {}
-        saveDraft();
+    // 傳球與截球：看片記錄
+    let tgHalf = 'all';
+    const renderSum = () => {
+      const box = document.getElementById('ps-sum');
+      box.innerHTML = ballTable(m, tgHalf, true) || '<p class="empty">還沒有記錄</p>';
+      box.querySelectorAll('[data-bh]').forEach(b => b.onclick = () => { tgHalf = b.dataset.bh; renderSum(); });
+    };
+    let tg = null;
+    function renderPS() { if (tg) tg.refresh(); }
+    if (window.Tagger) {
+      tg = Tagger.mount(document.getElementById('tg-box'), {
+        match: m, nameOf: pname, onPitch: onNow,
+        onChange: () => { derivePS(m); saveDraft(); renderSum(); }
       });
     }
-    document.getElementById('ps-undo').onchange = e => document.getElementById('ps-box').classList.toggle('undo-on', e.target.checked);
-    renderPS();
+    renderSum();
 
     // 發佈
     document.getElementById('lg-copy').onclick = async ev => {
