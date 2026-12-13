@@ -413,7 +413,7 @@
     const evs = sortEvents(m.events);
     const conceded = played ? evs.filter(e => e.type === 'goal' && e.side === 'them') : [];
     const rv = m.review || {};
-    const hasReview = ['observations', 'good', 'improve', 'plan', 'findings', 'clips'].some(k => rv[k] && rv[k].length) || !!rv.trend;
+    const hasReview = ['observations', 'good', 'improve', 'plan', 'findings', 'clips', 'chances'].some(k => rv[k] && rv[k].length) || !!rv.trend;
     const ps = !!(m.playerStats && Object.keys(m.playerStats).length);
     const trk = !!(m.tracking && m.tracking.players && Object.keys(m.tracking.players).length);
     const hasData = ps || trk || !!onPitch(m);
@@ -586,34 +586,41 @@
   }
 
   // ---------- 防線趨勢 ----------
-  function trendChart(m, tr) {
-    const rows = tr.rows, len = halfLen(m) * 2;
+  // 每 5 分鐘長條圖；col＝欄位，null＝該時段沒有資料
+  function trendChart(m, tr, rows = tr.rows, col = 2, label = '防線高度', ref) {
+    const len = halfLen(m) * 2;
     const W = 520, H = 210, px = 6, top = 30, bot = 26;
-    const mx = Math.ceil(Math.max(...rows.map(r => r[2])) / 5) * 5;
+    const vals = rows.map(r => r[col]).filter(v => v != null);
+    const mx = Math.ceil(Math.max(...vals, ref || 0) / 5) * 5;
     const bw = (W - 2 * px) / rows.length;
     const y = v => H - bot - v / mx * (H - top - bot);
     const xm = t => px + t / len * (W - 2 * px);
     const bars = rows.map((r, i) => {
-      const x = px + i * bw + 6, w = bw - 12, t = y(r[2]);
-      return `<g><title>${r[0]}'–${r[1]}' ${r[2]} m</title><path d="M${x},${H - bot} V${t + 4} q0,-4 4,-4 h${w - 8} q4,0 4,4 V${H - bot} z" class="bar s0 grow-y" style="--d:${i}"/>
-        <text x="${x + w / 2}" y="${t - 6}" class="v fade-in" style="--d:${i}">${r[2].toFixed(1)}</text>
+      const x = px + i * bw + 6, w = bw - 12, v = r[col];
+      if (v == null) return `<g><text x="${x + w / 2}" y="${H - bot - 8}" class="v muted">–</text><text x="${x + w / 2}" y="${H - bot + 17}" class="ax">${r[0]}–${r[1]}'</text></g>`;
+      const t = y(v);
+      return `<g><title>${r[0]}'–${r[1]}' ${v} m</title><path d="M${x},${H - bot} V${t + 4} q0,-4 4,-4 h${w - 8} q4,0 4,4 V${H - bot} z" class="bar s0 grow-y" style="--d:${i}"/>
+        <text x="${x + w / 2}" y="${t - 6}" class="v fade-in" style="--d:${i}">${v.toFixed(1)}</text>
         <text x="${x + w / 2}" y="${H - bot + 17}" class="ax">${r[0]}–${r[1]}'</text></g>`;
     }).join('');
-    const gl = sortEvents(m.events).filter(e => e.type === 'goal' && e.side === 'them')
-      .map(e => `<g class="gm-mk"><line x1="${xm(e.min)}" x2="${xm(e.min)}" y1="${top - 12}" y2="${H - bot}"/><text x="${xm(e.min)}" y="${top - 16}" class="ax">${e.min}'</text></g>`).join('');
+    const gl = col === 2 && rows === tr.rows ? sortEvents(m.events).filter(e => e.type === 'goal' && e.side === 'them')
+      .map(e => `<g class="gm-mk"><line x1="${xm(e.min)}" x2="${xm(e.min)}" y1="${top - 12}" y2="${H - bot}"/><text x="${xm(e.min)}" y="${top - 16}" class="ax">${e.min}'</text></g>`).join('') : '';
+    const rl = ref ? `<g class="gm-mk ref"><line x1="${px}" x2="${W - px}" y1="${y(ref)}" y2="${y(ref)}"/></g>` : '';
     return `<figure class="chart trend">
-      <svg viewBox="0 0 ${W} ${H}" role="img" aria-label="防線高度">
+      <svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${label}">
         <rect x="${xm(len / 2)}" y="${top - 26}" width="${W - px - xm(len / 2)}" height="${H - bot - top + 26}" rx="8" class="half-bg"/>
         <line x1="${px}" x2="${W - px}" y1="${H - bot}" y2="${H - bot}" class="base"/>
-        ${bars}${gl}
+        ${rl}${bars}${gl}
       </svg></figure>`;
   }
 
   function trendTable(tr) {
-    const f = v => v.toFixed(1);
-    return `<table class="t trend-t"><thead><tr><th>時段</th><th class="n">防線</th><th class="n">長度</th><th class="n">寬度</th></tr></thead><tbody>
-      ${tr.rows.map(r => `<tr><td class="num">${r[0]}–${r[1]}'</td><td class="n">${f(r[2])}</td><td class="n">${f(r[3])}</td><td class="n">${f(r[4])}</td></tr>`).join('')}
-      ${(tr.halves || []).map((h, i) => `<tr class="${i ? '' : 'total'}"><td>${i ? '下半場' : '上半場'}</td><td class="n"><b>${f(h[0])}</b></td><td class="n">${f(h[1])}</td><td class="n">${f(h[2])}</td></tr>`).join('')}
+    const f = v => v == null ? '<span class="muted">–</span>' : v.toFixed(1);
+    const pr = tr.press && tr.press.rows, ph = tr.press && tr.press.halves;
+    const pc = i => pr ? `<td class="n">${f(pr[i] && pr[i][2])}</td>` : '';
+    return `<table class="t trend-t"><thead><tr><th>時段</th><th class="n">防線</th><th class="n">長度</th><th class="n">寬度</th>${pr ? '<th class="n">壓迫</th>' : ''}</tr></thead><tbody>
+      ${tr.rows.map((r, i) => `<tr><td class="num">${r[0]}–${r[1]}'</td><td class="n">${f(r[2])}</td><td class="n">${f(r[3])}</td><td class="n">${f(r[4])}</td>${pc(i)}</tr>`).join('')}
+      ${(tr.halves || []).map((h, i) => `<tr class="${i ? '' : 'total'}"><td>${i ? '下半場' : '上半場'}</td><td class="n"><b>${f(h[0])}</b></td><td class="n">${f(h[1])}</td><td class="n">${f(h[2])}</td>${ph ? `<td class="n">${f(ph[i])}</td>` : ''}</tr>`).join('')}
       </tbody></table>`;
   }
 
@@ -779,15 +786,16 @@
   }
 
   // 失球卡：原因、動畫、正確站位
-  function goalCards(m, conceded) {
-    const op = onPitch(m);
+  // 失球（them）、進球（us）、對方機會（chance）共用的分析卡
+  function goalCards(m, conceded, mode = 'them') {
+    const op = mode === 'chance' ? null : onPitch(m);
     let us = 0, them = 0;
     const state = new Map();
     sortEvents(m.events).forEach(e => {
       if (e.type !== 'goal') return;
-      if (e.side === 'us') { us++; return; }
-      state.set(e, { pre: hScore(m, us, them), post: hScore(m, us, them + 1) });
-      them++;
+      const pre = hScore(m, us, them);
+      if (e.side === 'us') us++; else them++;
+      state.set(e, { pre, post: hScore(m, us, them) });
     });
     const fixesOf = e => e.clip && e.clip.v === 2 ? (e.clip.keys || []).filter(k => k.fix && (k.fix.text || (k.fix.moves || []).length)) : [];
     const html = conceded.map((e, i) => {
@@ -797,9 +805,11 @@
       const hasD = e.diagram && e.diagram.frames && e.diagram.frames.length;
       const st = state.get(e);
       const causes = [...new Set((e.cause || []).map(causeName))];
-      return `<article class="goal" style="--i:${Math.min(i, 4)}">
-        <header><span class="gm num">${e.min}'</span><div><b>${esc(scorerName(e))}${e.no && !e.og ? ` <span class="muted num">#${esc(e.no)}</span>` : ''}</b>
-          <div class="gs"><span class="num">${st.pre}</span> <span class="muted">→</span> <span class="num post">${st.post}</span></div></div>
+      const title = mode === 'chance' ? `<b>${esc(e.title || '')}</b>${e.result ? `<div class="gs">${esc(e.result)}</div>` : ''}`
+        : `<b>${esc(scorerName(e))}${e.no && !e.og ? ` <span class="muted num">#${esc(e.no)}</span>` : ''}</b>
+          ${st ? `<div class="gs"><span class="num">${st.pre}</span> <span class="muted">→</span> <span class="num post">${st.post}</span></div>` : ''}`;
+      return `<article class="goal ${mode}" style="--i:${Math.min(i, 4)}">
+        <header><span class="gm num">${e.min}'</span><div>${title}</div>
           ${link ? `<a class="vid" href="${link}" target="_blank" rel="noopener">${ICON.play}<span class="num">${esc(e.video.t)}</span></a>` : ''}</header>
         ${causes.length ? `<div class="tags">${causes.map(c => `<span class="pill">${esc(c)}</span>`).join('')}${e.tentative ? '<span class="pill warn">初判</span>' : ''}</div>` : ''}
         ${e.note ? `<p class="note">${esc(e.note)}</p>` : ''}
@@ -813,6 +823,9 @@
     }).join('');
     return { html, mount(panel) {
     const players = {};
+    const findWork = (wm, e) => mode === 'chance'
+      ? ((wm.review && wm.review.chances) || []).find(x => x.min === e.min && x.title === e.title && x.clip)
+      : (wm.events || []).find(x => x.type === 'goal' && x.side === mode && x.min === e.min && x.clip);
     panel.querySelectorAll('[data-diagram]').forEach(box => mountViewer(box, conceded[+box.dataset.diagram].diagram));
     panel.querySelectorAll('[data-clip]').forEach(box => { players[box.dataset.clip] = mountClip(box, conceded[+box.dataset.clip].clip); });
     // 編輯模式：直接在失球卡上改站位，存進草稿
@@ -822,7 +835,7 @@
       if (b.dataset.on) { if (store.get(DRAFT_KEY)) store.sset(PREVIEW_KEY, '1'); route(); return; }
       if (!D.work) buildWork();
       const wm = D.work.find(x => x.id === m.id);
-      const we = wm && (wm.events || []).find(x => x.type === 'goal' && x.side === 'them' && x.min === e.min && x.clip);
+      const we = wm && findWork(wm, e);
       if (!we) return;
       const ks = we.clip.keys || [];
       const k0 = ks.find(k => k.fix) || ks[0];
@@ -874,8 +887,12 @@
   const mountClips = (root, clips, key) => root.querySelectorAll(`[data-${key}]`).forEach(box => mountClip(box, clips[+box.getAttribute('data-' + key)]));
   const rvList = (arr, cls) => `<ul class="rv-list ${cls}">${arr.map(o => typeof o === 'string' ? { text: o } : o).map(o => `<li>${o.title ? `<b>${esc(o.title)}</b>` : ''}<span>${esc(o.text)}</span></li>`).join('')}</ul>`;
 
-  function panelReview(panel, m, { rv, conceded }) {
+  function panelReview(panel, m, { rv, conceded, evs }) {
     const gc = conceded.length ? goalCards(m, conceded) : null;
+    const scored = (evs || []).filter(e => e.type === 'goal' && e.side === 'us' && e.clip);
+    const sc = scored.length ? goalCards(m, scored, 'us') : null;
+    const chances = [...(rv.chances || [])].sort((a, b) => a.min - b.min);
+    const ch = chances.length ? goalCards(m, chances, 'chance') : null;
     const cards = [
       rv.good && rv.good.length ? `<section class="card c4">${head('Strengths', '優點')}${rvList(rv.good, 'good')}</section>` : '',
       rv.improve && rv.improve.length ? `<section class="card c4">${head('Weaknesses', '待改進')}${rvList(rv.improve, 'bad')}</section>` : '',
@@ -893,15 +910,24 @@
     const tr = rv.trend;
     panel.innerHTML = `<div class="rv">
       ${rv.findings && rv.findings.length ? `<section class="card c12">${head('Key findings', '重點', rv.source ? esc(rv.source) : '')}${rvList(rv.findings, 'find')}</section>` : ''}
-      ${gc ? `<div class="c12 sec-h">${head('Goals conceded', '失球分析', `${conceded.length} 球`)}</div><div class="c12 goals">${gc.html}</div>` : ''}
+      ${gc ? `<div class="c12 sec-h">${head('Goals conceded', '失球分析', `${conceded.length} 球`)}</div><div class="c12 goals" data-set="them">${gc.html}</div>` : ''}
+      ${ch ? `<div class="c12 sec-h">${head('Chances against', '對方機會', `${chances.length} 次`)}</div><div class="c12 goals" data-set="chance">${ch.html}</div>` : ''}
+      ${sc ? `<div class="c12 sec-h">${head('Goals', '進球', `${scored.length} 球`)}</div><div class="c12 goals" data-set="us">${sc.html}</div>` : ''}
       ${clipCards(m, rv.clips, 'rv-clip')}
       ${tr ? `<section class="card c7">${head('Defensive line', '防線高度', '最深 3 人離球門線 · m')}${trendChart(m, tr)}</section>
-        <section class="card c5">${head('Shape', '隊形')}${trendTable(tr)}</section>` : ''}
+        <section class="card c5">${head('Shape', '隊形')}${trendTable(tr)}</section>
+        ${tr.press ? `<section class="card c7">${head('Press height', '壓迫高度', '最前 3 人離己方球門 · m · 虛線＝中線')}${trendChart(m, tr, tr.press.rows, 2, '壓迫高度', tr.press.mid)}</section>` : ''}` : ''}
+      ${rv.regains && rv.regains.length ? `<section class="card ${tr && tr.press ? 'c5' : 'c12'}">${head('High regains', '對方半場搶回', `${rv.regains.length} 次`)}
+        <div class="scroll"><table class="t regain-t"><thead><tr><th>分鐘</th><th>球員</th><th>結果</th></tr></thead><tbody>
+        ${rv.regains.map(r => `<tr class="${r.goal ? 'hit' : ''}"><td class="num">${r.min}'</td><td>${r.no ? `<span class="num shirt-s">${esc(r.no)}</span>${esc(pname(r.no))}` : '<span class="muted">–</span>'}</td><td>${esc(r.after || '')}</td></tr>`).join('')}
+        </tbody></table></div></section>` : ''}
       ${cards.map(c => c.replace('card c4', 'card ' + span)).join('')}
       ${obs ? `<section class="card c12">${head('Video notes', '影片筆記')}<ul class="obs">${obs}</ul></section>` : ''}
     </div>`;
     mountClips(panel, rv.clips, 'rv-clip');
-    if (gc) gc.mount(panel);
+    if (gc) gc.mount(panel.querySelector('[data-set=them]'));
+    if (ch) ch.mount(panel.querySelector('[data-set=chance]'));
+    if (sc) sc.mount(panel.querySelector('[data-set=us]'));
   }
 
   // 傳球、截球、搶斷：由看片記錄（ballLog）算出
@@ -1499,7 +1525,7 @@
 
     // 戰術動畫（檢討、賽前分析）
     (function renderClips() {
-      const list = [...((m.review && m.review.clips) || []).map(c => ['檢討', c]), ...((m.preview && m.preview.clips) || []).map(c => ['賽前', c])].filter(([, c]) => c.v === 2);
+      const list = [...((m.review && m.review.chances) || []).filter(c => c.clip).map(c => ['機會', c.clip]), ...((m.review && m.review.clips) || []).map(c => ['檢討', c]), ...((m.preview && m.preview.clips) || []).map(c => ['賽前', c])].filter(([, c]) => c.v === 2);
       const card = document.getElementById('lg-clips-card');
       if (!list.length) return;
       card.hidden = false;
