@@ -857,3 +857,11 @@ details.more summary { font-size: .8rem; color: var(--muted); padding: 10px 0; }
 .t tr.them-row td { color: var(--text-2); }
 .t tr.them-row td:first-child { box-shadow: inset 3px 0 0 var(--them); padding-left: 8px; }
 @media (max-width: 720px) { .tg-stage { position: sticky; top: 0; z-index: 5; } }
+
+/* 檢討：進球、對方機會 */
+.goal.us .gm { color: var(--gold); }
+.goal.us .gs .post { color: var(--gold); }
+.goal.chance .gm { color: var(--them); }
+.goal.chance .gs { color: var(--text-2); }
+.trend .gm-mk.ref line { stroke: var(--text-2); stroke-dasharray: 3 4; opacity: .7; }
+.regain-t tr.hit td { color: var(--gold); font-weight: 600; }
